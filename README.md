@@ -6,6 +6,14 @@ com a mensagem transcrita em um balão de fala.
 
 ![Robô Android Reativo](docs/preview.svg)
 
+![Capturas reais da extensão](docs/capturas.svg)
+
+> A capa e as capturas são **geradas pelo próprio código**: `tools/make_preview.py` monta a capa
+> vetorial extraindo a arte do robô direto de `src/content.js` (nunca desanda junto com o mascote) e
+> `tools/make_screenshots.py` roda a extensão num Chromium de verdade para fotografar o robô
+> reagindo, a IA respondendo e o popup. Para atualizar: `python3 tools/make_preview.py &&
+> python3 tools/make_screenshots.py`.
+
 ## O que ela faz
 
 | Comportamento | Detalhe |

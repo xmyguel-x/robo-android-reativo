@@ -13,16 +13,16 @@ uma aba de chat e confere que:
 
 Salva screenshots em test/shots/.
 """
-import glob
 import json
 import os
 import shutil
-import socket
-import subprocess
 import sys
 import time
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from server_util import ensure_server, find_chrome
 
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SHOTS = os.path.join(EXT, 'test', 'shots')
@@ -40,40 +40,6 @@ def check(cond, label):
     if not cond:
         failures.append(label)
     return bool(cond)
-
-
-# ---------------------------------------------------------------- servidor --
-def port_open(port):
-    with socket.socket() as s:
-        s.settimeout(0.4)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
-
-def ensure_server():
-    """Sobe o servidor estático do projeto se ele não estiver no ar."""
-    if port_open(PORT):
-        return None
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1"],
-        cwd=EXT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    for _ in range(40):
-        if port_open(PORT):
-            return proc
-        time.sleep(0.25)
-    proc.terminate()
-    return None
-
-
-def find_chrome():
-    """Procura um Chromium completo — o headless shell não carrega extensões."""
-    candidates = sorted(glob.glob("/root/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"))
-    candidates += sorted(glob.glob("/root/.cache/ms-playwright/chromium-*/chrome-linux/chrome"))
-    candidates += sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome")))
-    for candidate in candidates:
-        if os.path.exists(candidate):
-            return candidate
-    return None
 
 
 # --------------------------------------------------------------- mock popup --
@@ -102,7 +68,7 @@ def override(target):
 
 
 def main():
-    server = ensure_server()
+    server = ensure_server(PORT)
     shutil.rmtree(PROFILE, ignore_errors=True)
 
     with sync_playwright() as p:

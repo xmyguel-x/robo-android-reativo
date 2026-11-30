@@ -11,7 +11,7 @@
 
   if (window.__arMascotLoaded) return;
   window.__arMascotLoaded = true;
-  const VERSION = '1.1.1';          // compare com o manifest para detectar aba desatualizada
+  const VERSION = '1.2.0';          // compare com o manifest para detectar aba desatualizada
   window.__arMascotVersion = VERSION;
 
   /* ------------------------------------------------------------------ *

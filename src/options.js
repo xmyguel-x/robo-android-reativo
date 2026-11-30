@@ -16,7 +16,7 @@
     aiTimeout: 'aiTimeout'
   };
   const RANGES = Object.keys(KEYMAP);
-  const CHECKS = ['speak', 'badge', 'interact', 'aiEnabled'];
+  const CHECKS = ['speak', 'badge', 'interact', 'aiEnabled', 'aiUseLocal'];
   const SELECTS = ['aiMode'];
   const TEXTS = ['aiEndpoint', 'aiPersonality'];
 
@@ -105,6 +105,26 @@
       });
     });
 
+    // status da configuração local (src/ai-config.local.json) — sem expor a chave
+    const localOut = $('ai-local-status');
+    if (localOut) {
+      try {
+        const res = await chrome.runtime.sendMessage({ type: 'ar-ai-config' });
+        if (res && res.present) {
+          localOut.textContent = res.hasKey
+            ? ('chave encontrada · ' + (res.baseUrl || '?') + (res.model ? ' · ' + res.model : ''))
+            : 'arquivo existe, mas sem chave';
+          localOut.className = 'val ' + (res.hasKey ? 'ok' : 'bad');
+        } else {
+          localOut.textContent = 'sem src/ai-config.local.json';
+          localOut.className = 'val';
+        }
+      } catch (err) {
+        localOut.textContent = 'não foi possível ler a configuração local';
+        localOut.className = 'val bad';
+      }
+    }
+
     $('selector').value = stored.selector || '';
     $('selector').addEventListener('change', () => {
       const patch = { selector: $('selector').value.trim() };
@@ -140,8 +160,10 @@
       try {
         const res = await chrome.runtime.sendMessage({ type: 'ar-ai-test' });
         if (res && res.ok) {
-          out.textContent = 'conectado (' + (res.ms || 0) + ' ms)';
+          const via = res.source === 'arquivo' ? ' · arquivo' : (res.source === 'proxy' ? ' · proxy' : '');
+          out.textContent = 'conectado (' + (res.ms || 0) + ' ms)' + via;
           out.className = 'val ok';
+          if (res.sample) out.title = res.sample;
         } else {
           out.textContent = (res && res.status === 'desconectado') ? 'desconectado' : 'erro';
           out.className = 'val bad';
@@ -161,7 +183,7 @@
         enabled: true, walk: true, speak: false, ttsRate: 1.05, ttsPitch: 1,
         ttsVoice: '', bubbleWidth: 320, scale: 1, selector: '', settleMs: 650,
         hideAfterMs: 9000, badge: true, interact: true, sleepAfterMs: 45000,
-        aiEnabled: false, aiEndpoint: '', aiMode: 'comentar', aiTimeout: 20000,
+        aiEnabled: false, aiEndpoint: '', aiUseLocal: true, aiMode: 'comentar', aiTimeout: 20000,
         aiMaxTokens: 400, aiPersonality: keep.aiPersonality || ''
       });
       location.reload();

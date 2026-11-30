@@ -1,9 +1,13 @@
 /* Service worker: padrões, preferências e — o mais importante — a ponte com a IA.
  *
- * Regra de ouro: a chave da API NUNCA entra na extensão. Este arquivo é o
- * único que fala com a rede e ele conversa com um backend/proxy que guarda a
- * chave no servidor (ver tools/proxy-exemplo.py). Nada de segredo é gravado
- * no chrome.storage.local nem distribuído no repositório.
+ * Dois caminhos para a IA:
+ *  1. CONFIG NO CÓDIGO (src/ai-config.local.js): você cola a chave e a URL
+ *     direto no arquivo. A chave só existe na sua máquina — o arquivo está no
+ *     .gitignore e a chave nunca é gravada no chrome.storage.local.
+ *  2. BACKEND/PROXY (Opções → Serviço de IA): a chave fica no servidor e a
+ *     extensão só conhece a URL (ver tools/proxy-exemplo.py).
+ *
+ * No modo 1 a chave fica em memória (nunca no storage, nunca no repositório).
  */
 const DEFAULTS = {
   enabled: true,
@@ -22,7 +26,8 @@ const DEFAULTS = {
   sleepAfterMs: 45000,
   // ---- cérebro (IA) ----
   aiEnabled: false,       // respostas inteligentes do Android
-  aiEndpoint: '',         // URL do backend/proxy (sem chave aqui dentro)
+  aiEndpoint: '',         // URL do backend/proxy (modo proxy)
+  aiUseLocal: true,       // usar src/ai-config.local.js quando ele existir
   aiMode: 'comentar',     // comentar | responder | ambos
   aiTimeout: 20000,       // ms
   aiMaxTokens: 400,
@@ -190,12 +195,88 @@ function extractReply(raw) {
     try {
       const data = JSON.parse(trimmed);
       const candidate = data.reply || data.text || data.content || data.message ||
-        (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
+        (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ||
+        (data.choices && data.choices[0] && data.choices[0].text);
       if (typeof candidate === 'string') return candidate.trim();
+      // Anthropic: { content: [{ type: 'text', text: '...' }] }
+      if (Array.isArray(candidate)) {
+        const parts = candidate
+          .map((p) => (typeof p === 'string' ? p : (p && (p.text || p.content)) || ''))
+          .filter(Boolean);
+        if (parts.length) return parts.join('\n').trim();
+      }
     } catch (e) { /* não era JSON: segue como texto */ }
   }
   return trimmed;
 }
+
+/* ------------------------------------------------------------------ *
+ * Configuração no código (src/ai-config.local.json)
+ * ------------------------------------------------------------------ */
+
+let localConfigCache = null;
+let localConfigLoaded = false;
+
+/**
+ * Carrega (uma vez) a configuração local: chave + URL ficam só em memória.
+ * O arquivo é lido com fetch + JSON.parse — nada é executado.
+ */
+async function loadLocalConfig() {
+  if (localConfigLoaded) return localConfigCache;
+  localConfigLoaded = true;
+  try {
+    const url = chrome.runtime.getURL('src/ai-config.local.json');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('sem arquivo de configuração');
+    const data = await res.json();
+    if (data && typeof data === 'object') {
+      localConfigCache = {
+        enabled: data.enabled !== false,
+        mode: String(data.mode || 'openai').toLowerCase(),
+        baseUrl: String(data.baseUrl || data.endpoint || '').trim(),
+        apiKey: String(data.apiKey || data.key || '').trim(),
+        model: String(data.model || '').trim()
+      };
+    }
+  } catch (e) {
+    localConfigCache = null;   // arquivo ausente: segue só com o proxy/mini cérebro
+  }
+  return localConfigCache;
+}
+
+/** Estado da configuração local para a UI — NUNCA devolve a chave. */
+async function localConfigStatus() {
+  const cfg = await loadLocalConfig();
+  if (!cfg) return { present: false };
+  return {
+    present: true,
+    enabled: cfg.enabled,
+    mode: cfg.mode,
+    baseUrl: cfg.baseUrl,
+    model: cfg.model,
+    hasKey: !!cfg.apiKey
+  };
+}
+
+/** Junta base e caminho sem duplicar barra. */
+function joinUrl(base, path) {
+  const b = String(base || '').replace(/\/+$/, '');
+  const p = String(path || '').replace(/^\/+/, '');
+  return p ? b + '/' + p : b;
+}
+
+/** URL completa do chat: usa como está se já vier pronta. */
+function chatUrl(baseUrl, mode) {
+  const base = String(baseUrl || '').trim();
+  if (!base) return '';
+  if (/\/chat\/completions\/?$|\/messages\/?$|\/completions\/?$/.test(base)) return base;
+  if (mode === 'anthropic') return joinUrl(base, 'v1/messages');
+  return joinUrl(base, 'chat/completions');
+}
+
+/* ------------------------------------------------------------------ *
+ * Chamadas de rede
+ * ------------------------------------------------------------------ */
 
 async function callBackend(cfg, payload) {
   const controller = new AbortController();
@@ -222,12 +303,75 @@ async function callBackend(cfg, payload) {
 }
 
 /**
+ * Modo direto: a extensão fala com a API do provedor usando a chave do
+ * arquivo de configuração local (nunca gravada no storage).
+ */
+async function callProvider(local, cfg, args) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(3000, Number(cfg.aiTimeout) || 20000));
+  const { text, context, personality, maxTokens } = args;
+
+  const url = local.mode === 'proxy'
+    ? chatUrl(local.baseUrl, 'proxy')
+    : chatUrl(local.baseUrl, local.mode);
+
+  const headers = { 'Content-Type': 'application/json' };
+  let body;
+
+  if (local.mode === 'anthropic') {
+    headers['x-api-key'] = local.apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+    const messages = context
+      .filter((c) => c.role !== 'system')
+      .map((c) => ({ role: c.role === 'assistant' ? 'assistant' : 'user', content: c.text }));
+    messages.push({ role: 'user', content: text });
+    body = {
+      model: local.model || 'claude-3-5-sonnet-latest',
+      max_tokens: maxTokens,
+      system: personality,
+      messages
+    };
+  } else {
+    headers['Authorization'] = 'Bearer ' + local.apiKey;
+    const messages = [];
+    if (personality) messages.push({ role: 'system', content: personality });
+    context.forEach((c) => messages.push({ role: c.role === 'assistant' ? 'assistant' : 'user', content: c.text }));
+    messages.push({ role: 'user', content: text });
+    body = {
+      model: local.model || 'gpt-4o-mini',
+      messages,
+      max_tokens: maxTokens
+    };
+  }
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.text()).slice(0, 200); } catch (e) { /* ignore */ }
+      throw new Error('HTTP ' + res.status + (detail ? ' — ' + detail : ''));
+    }
+    const raw = await res.text();
+    const reply = extractReply(raw);
+    if (!reply) throw new Error('resposta vazia da API');
+    return reply.slice(0, MAX_OUTPUT);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Gera a resposta do Android.
- * Sem endpoint configurado, cai no mini cérebro local (sem rede, sem chave).
+ * Ordem: configuração local no código → endpoint do proxy → mini cérebro local.
  */
 async function aiReply(payload) {
   const cfg = await chrome.storage.local.get([
-    'aiEndpoint', 'aiPersonality', 'aiTimeout', 'aiMaxTokens', 'aiEnabled'
+    'aiEndpoint', 'aiPersonality', 'aiTimeout', 'aiMaxTokens', 'aiEnabled', 'aiUseLocal'
   ]);
 
   const text = String((payload && payload.message) || '').slice(0, MAX_INPUT);
@@ -235,17 +379,30 @@ async function aiReply(payload) {
     .slice(-4)
     .map((c) => ({ role: c.role === 'assistant' ? 'assistant' : 'user', text: String(c.text || '').slice(0, 600) }));
   const personality = String(cfg.aiPersonality || DEFAULTS.aiPersonality);
+  const args = {
+    text,
+    context,
+    personality,
+    maxTokens: Number(cfg.aiMaxTokens || 400)
+  };
 
-  if (!cfg.aiEndpoint) {
+  const local = (cfg.aiUseLocal !== false) ? await loadLocalConfig() : null;
+  const useLocal = !!(local && local.enabled && local.apiKey && local.baseUrl);
+
+  if (!useLocal && !cfg.aiEndpoint) {
     return { ok: true, source: 'local', text: localBrain(text) };
   }
 
   try {
+    if (useLocal) {
+      const reply = await callProvider(local, cfg, args);
+      return { ok: true, source: 'arquivo', text: reply };
+    }
     const reply = await callBackend(cfg, {
       message: text,
       context: context,
       personality: personality,
-      maxTokens: Number(cfg.aiMaxTokens || 400),
+      maxTokens: args.maxTokens,
       source: (payload && payload.source) || 'assistant'
     });
     return { ok: true, source: 'backend', text: reply };
@@ -260,12 +417,29 @@ async function aiReply(payload) {
 
 /** Teste de conexão usado pela página de opções. */
 async function aiTest() {
-  const cfg = await chrome.storage.local.get(['aiEndpoint']);
-  if (!cfg.aiEndpoint) {
-    return { ok: false, status: 'desconectado', error: 'nenhum backend configurado — usando o mini cérebro local' };
+  const cfg = await chrome.storage.local.get(['aiEndpoint', 'aiPersonality', 'aiTimeout', 'aiMaxTokens', 'aiUseLocal']);
+  const local = (cfg.aiUseLocal !== false) ? await loadLocalConfig() : null;
+  const useLocal = !!(local && local.enabled && local.apiKey && local.baseUrl);
+
+  if (!useLocal && !cfg.aiEndpoint) {
+    return { ok: false, status: 'desconectado', error: 'nenhuma configuração de IA — usando o mini cérebro local' };
   }
+
   const started = Date.now();
   try {
+    if (useLocal) {
+      const reply = await callProvider(local, cfg, {
+        text: 'ping',
+        context: [],
+        personality: String(cfg.aiPersonality || DEFAULTS.aiPersonality),
+        maxTokens: 32
+      });
+      return {
+        ok: true, status: 'conectado', ms: Date.now() - started,
+        sample: reply.slice(0, 120), source: 'arquivo',
+        modelo: local.model || '', url: local.baseUrl
+      };
+    }
     const reply = await callBackend(cfg, {
       message: 'ping',
       context: [],
@@ -273,7 +447,7 @@ async function aiTest() {
       maxTokens: 32,
       source: 'test'
     });
-    return { ok: true, status: 'conectado', ms: Date.now() - started, sample: reply.slice(0, 120) };
+    return { ok: true, status: 'conectado', ms: Date.now() - started, sample: reply.slice(0, 120), source: 'proxy' };
   } catch (err) {
     const msg = err && err.name === 'AbortError'
       ? 'tempo limite excedido'
@@ -296,6 +470,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'ar-ai-test') {
     aiTest().then((r) => sendResponse(r)).catch((e) =>
       sendResponse({ ok: false, status: 'erro', error: String(e && e.message ? e.message : e) }));
+    return true;
+  }
+  if (msg.type === 'ar-ai-config') {
+    localConfigStatus().then((r) => sendResponse(r)).catch(() => sendResponse({ present: false }));
     return true;
   }
   return undefined;

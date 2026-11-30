@@ -2,3 +2,6 @@
 *.log
 test/shots/*.png
 !test/shots/.gitkeep
+
+# sua chave de IA fica só na sua máquina — nunca versionar
+src/ai-config.local.json

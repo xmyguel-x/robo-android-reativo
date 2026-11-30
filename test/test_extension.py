@@ -18,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from server_util import ensure_server, find_chrome
+
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SHOTS = os.path.join(EXT, 'test', 'shots')
 PORT = int(os.environ.get("AR_TEST_PORT", "8765"))
@@ -67,23 +70,14 @@ CHROME_CANDIDATES = [
 ]
 
 
-def find_chrome():
-    """Procura um Chromium completo — o headless shell não carrega extensões."""
-    import glob
-    candidates = list(CHROME_CANDIDATES)
-    candidates += sorted(glob.glob("/root/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"))
-    candidates += sorted(glob.glob("/root/.cache/ms-playwright/chromium-*/chrome-linux/chrome"))
-    candidates += sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome")))
-    for candidate in candidates:
-        if os.path.exists(candidate):
-            return candidate
-    return None
-
-
 def main():
     backend = ThreadingHTTPServer(("127.0.0.1", AI_PORT), FakeBackend)
     threading.Thread(target=backend.serve_forever, daemon=True).start()
     print(f"backend de IA falso em http://127.0.0.1:{AI_PORT}/\n")
+
+    # servidor do mock-chat (subido só se ainda não estiver no ar)
+    server = ensure_server(PORT)
+    print(f"mock do chat em http://127.0.0.1:{PORT}/test/mock-chat.html\n")
 
     # perfil limpo: o teste começa sempre do mesmo estado
     shutil.rmtree("/tmp/ar-profile", ignore_errors=True)
@@ -261,6 +255,9 @@ def main():
         page.screenshot(path=os.path.join(SHOTS, "09-ia-respondeu.png"))
 
         ctx.close()
+
+    if server is not None:
+        server.terminate()
 
     print("\n" + ("=" * 60))
     if failures:

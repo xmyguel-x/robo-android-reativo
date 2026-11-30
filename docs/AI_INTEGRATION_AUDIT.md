@@ -117,3 +117,22 @@ emulado** e verifica:
 * **A detecção automática foi validada contra mocks**, não contra o DOM real do app MCode:
   a página real pode exigir o seletor manual (um clique no balão do assistente).
 * A IA não é usada para reagir a **páginas que não sejam o chat monitorado** — nem deve ser.
+
+---
+
+## 10. Adendo (v1.2.0): configuração no código, a pedido do usuário
+
+O usuário pediu explicitamente uma opção para **colar a chave e a URL direto no código**, sem
+montar proxy. Implementado como `src/ai-config.local.json`:
+
+* a extensão chama o provedor **direto** (formato compatível com OpenAI; também Anthropic e proxy);
+* a chave é lida com `fetch` + `JSON.parse` — **nada é executado**;
+* a chave fica **apenas em memória** — nunca vai para o `chrome.storage.local`
+  (verificado em `test/test_ai_local.py`);
+* o arquivo está no **`.gitignore`**: não sobe para o GitHub nem entra no pacote publicado;
+* a UI mostra apenas *chave encontrada · URL · modelo* — **a chave não aparece na tela**;
+* o modo proxy continua disponível e tem **prioridade apenas quando não há chave local**.
+
+Teste novo: `test/test_ai_local.py` — 13 verificações (header `Authorization` com a chave do
+arquivo, URL montada, modelo, personalidade como `system`, mensagem enviada, resposta no balão,
+chave ausente do storage, status na UI do popup e das opções).

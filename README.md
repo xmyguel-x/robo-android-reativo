@@ -16,7 +16,7 @@ com a mensagem transcrita em um balão de fala.
 | **Anima** | Cada humor tem uma animação de corpo, uma expressão facial e partículas |
 | **Fala** | Balão com efeito de máquina de escrever (e voz opcional via Web Speech API) |
 | **Anda** | Passeia pelo rodapé com ciclo de passos real (as pernas giram com a distância percorrida) |
-| **Responde (IA)** | Com um backend configurado, o Android responde com texto próprio — a chave fica no servidor |
+| **Responde (IA)** | O Android responde com texto próprio — chave e URL no arquivo `src/ai-config.local.json` ou em um backend |
 
 Tudo roda localmente no navegador. **Por padrão nenhum texto sai do navegador** — só quando você
 ligar a IA e apontar um backend (veja a seção *Cérebro (IA)*).
@@ -129,10 +129,36 @@ páginas carregadas depois da instalação/atualização da extensão.
 Além de reagir e repetir a mensagem do assistente, o Android pode **responder**. A resposta é
 gerada por um modelo de linguagem, com a personalidade dele — não é uma paráfrase do que chegou.
 
-**A chave da API nunca entra na extensão.** Ela fica no seu backend; a extensão só conhece a
-URL dele.
+### Jeito 1 — chave e URL direto no código (o mais direto)
 
-### 1. Suba um backend (exemplo pronto)
+Edite **`src/ai-config.local.json`** e cole a sua chave e a URL do serviço:
+
+```json
+{
+  "enabled": true,
+  "mode": "openai",
+  "baseUrl": "https://api.minimax.chat/v1",
+  "apiKey": "cole-aqui-sua-chave",
+  "model": "MiniMax-M2"
+}
+```
+
+Depois: salve → `chrome://extensions` → **Recarregar** na extensão → ligue o toggle **Cérebro (IA)**
+(no popup ou em Opções). O arquivo já vem pronto no pacote; se você clonou do GitHub, copie
+`src/ai-config.exemplo.json` para `src/ai-config.local.json`.
+
+* `mode` — `openai` para qualquer API compatível com OpenAI (OpenAI, **MiniMax**, Groq, OpenRouter,
+  Together, Ollama, LM Studio…), `anthropic` para a API nativa da Anthropic, `proxy` para o modo
+  com backend (abaixo);
+* `baseUrl` — a base da API. A extensão acrescenta `/chat/completions` sozinha (no modo `anthropic`,
+  `/v1/messages`). Se você colar a URL completa, ela é usada como está;
+* `model` — o nome do modelo.
+
+**Segurança:** esse arquivo está no `.gitignore` — a chave **não vai para o GitHub** e **não é
+gravada no navegador** (ela fica só em memória, enquanto a extensão está carregada). Não compartilhe
+o ZIP com a chave preenchida.
+
+### Jeito 2 — backend/proxy (a chave fica no servidor)
 
 ```bash
 export ROBO_AI_KEY="sua-chave"
@@ -141,14 +167,16 @@ export ROBO_AI_MODEL="gpt-4o-mini"
 python3 tools/proxy-exemplo.py --port 8787
 ```
 
-### 2. Aponte a extensão
+### Apontar a extensão (jeito 2)
 
 `chrome://extensions` → **Opções** → **Cérebro do Android (IA)**:
 
 * **Respostas inteligentes** — liga/desliga;
 * **Quando responder** — comentar a mensagem do assistente, responder às suas mensagens, ou os dois;
-* **Serviço de IA** — `http://127.0.0.1:8787/`;
-* **Testar conexão** — mostra *conectado*, *desconectado* ou *erro*.
+* **Chave e URL no código** — mostra se o `src/ai-config.local.json` foi encontrado (sem mostrar a chave);
+* **Serviço de IA (proxy)** — `http://127.0.0.1:8787/`;
+* **Testar conexão** — mostra *conectado*, *desconectado* ou *erro*, e por onde está falando
+  (*arquivo* ou *proxy*).
 
 Sem backend configurado, o Android usa o **mini cérebro local**: respostas curtas, sem internet e
 sem chave nenhuma. O recurso continua funcionando (e testável) sem nenhum setup.
@@ -198,9 +226,13 @@ param quando o robô para.
 
 ```bash
 cd android-robot-extension
-python3 test/test_extension.py     # mascote, detecção, reações, IA
-python3 test/test_popup.py         # botões do popup (sobe o servidor sozinho, se preciso)
+python3 test/test_extension.py     # mascote, detecção, reações, IA (modo proxy)
+python3 test/test_popup.py         # botões do popup
+python3 test/test_ai_local.py      # IA com a chave no arquivo (src/ai-config.local.json)
 ```
+
+Cada teste sobe o servidor do mock-chat sozinho, se precisar — não é preciso abrir nenhum terminal
+extra.
 
 O teste carrega a extensão de verdade no Chromium, abre `test/mock-chat.html` e confere injeção
 do mascote, leitura da mensagem, detecção de cada reação, expressão resultante e locomoção.
@@ -209,6 +241,11 @@ do mascote, leitura da mensagem, detecção de cada reação, expressão resulta
 botões respondem, que os toggles gravam no `chrome.storage.local`, que o robô para/anda com o
 toggle *Andar*, que a injeção via `chrome.scripting` funciona (sem duplicar o mascote) e — o mais
 importante — que **uma falha aparece na tela** em vez de deixar todos os botões mudos.
+
+`test/test_ai_local.py` escreve uma configuração local temporária, sobe um provedor falso compatível
+com OpenAI e confere que a chave do arquivo vira o header `Authorization`, que a personalidade e a
+mensagem chegam na requisição, que a resposta aparece no balão e que **a chave não é gravada no
+`chrome.storage.local`**.
 
 O mock aceita `?variant=` e reproduz cinco DOMs de chat diferentes — é o que prova a detecção
 automática:
@@ -229,10 +266,14 @@ As capturas ficam em `test/shots/`.
 humor, animação e voz acontecem inteiramente no navegador.
 
 **Com a IA ligada**, a mensagem atual do chat (mais até 3 turnos de contexto, no máximo 2000
-caracteres) é enviada ao **backend que você configurou** — nunca à OpenAI/Anthropic/etc.
-direto, porque a extensão não guarda chave de API. O texto do modelo é apenas exibido e falado:
-nada é executado, nada é injetado no chat do site, e o histórico de mensagens não é registrado
-em log pelo proxy de exemplo.
+caracteres) é enviada ao serviço que você configurou — o backend/proxy ou, no modo "chave no
+código", o provedor escolhido por você. O texto do modelo é apenas exibido e falado: nada é
+executado, nada é injetado no chat do site, e o histórico de mensagens não é registrado em log
+pelo proxy de exemplo.
+
+No modo "chave no código" (`src/ai-config.local.json`), a chave fica **só na sua máquina**: ela não
+é gravada no `chrome.storage.local`, não entra no GitHub (o arquivo está no `.gitignore`) e não é
+distribuída no pacote. Quem ainda preferir o proxy tem o mesmo recurso com a chave no servidor.
 
 O botão *Testar conexão* mostra o estado da conexão (conectado / desconectado / erro) para você
 saber exatamente para onde o texto está indo.

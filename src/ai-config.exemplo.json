@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "mode": "openai",
+  "baseUrl": "https://api.minimax.chat/v1",
+  "apiKey": "",
+  "model": "MiniMax-M2"
+}

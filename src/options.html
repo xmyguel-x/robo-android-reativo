@@ -127,7 +127,14 @@
         </select>
       </div>
       <div class="field">
-        <label>Serviço de IA<small>URL do seu backend — a chave fica lá, não na extensão</small></label>
+        <label>Chave e URL no código<small>Configuração em <code>src/ai-config.local.json</code> (ficar só na sua máquina)</small></label>
+        <div class="row-inline">
+          <span class="val" id="ai-local-status">—</span>
+          <span class="switch"><input type="checkbox" id="aiUseLocal"><span class="slider"></span></span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Serviço de IA (proxy)<small>URL do seu backend — a chave fica lá, não na extensão</small></label>
         <input type="text" id="aiEndpoint" placeholder="https://meu-proxy.exemplo.com/robo">
       </div>
       <div class="field">
@@ -146,10 +153,14 @@
         </div>
       </div>
       <p class="note">
-        Sem backend configurado o Android usa o <strong>mini cérebro local</strong> (respostas curtas,
-        sem internet e sem chave nenhuma). A chave da API nunca é salva na extensão — ela fica no
-        seu backend; veja <code>tools/proxy-exemplo.py</code> e o contrato em
-        <code>docs/AI_BACKEND_CONTRACT.md</code>.
+        <strong>Jeito 1 — no código:</strong> edite <code>src/ai-config.local.json</code> (copie de
+        <code>src/ai-config.exemplo.json</code>), cole sua <em>chave</em> e a <em>URL</em>, recarregue a
+        extensão e ligue o toggle. Esse arquivo está no <code>.gitignore</code>: a chave não vai para o
+        GitHub nem é gravada no navegador.<br><br>
+        <strong>Jeito 2 — por proxy:</strong> a chave fica no seu servidor e a extensão só conhece a URL
+        (<code>tools/proxy-exemplo.py</code>, contrato em <code>docs/AI_BACKEND_CONTRACT.md</code>).<br><br>
+        Sem nenhuma das duas, o Android usa o <strong>mini cérebro local</strong> (respostas curtas, sem
+        internet e sem chave nenhuma).
       </p>
     </section>
 

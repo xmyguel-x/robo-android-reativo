@@ -74,3 +74,52 @@ Depois aponte a extensão para `http://127.0.0.1:8787/`.
   o seu proxy exigir).
 * Restrinja as origens permitidas e limite o uso.
 * Não registre o conteúdo das mensagens nos logs do servidor.
+
+---
+
+# Anexo: modo direto (chave no código)
+
+Além do contrato de proxy acima, a extensão também aceita a configuração **no código**, em
+`src/ai-config.local.json` (veja `src/ai-config.exemplo.json`):
+
+```json
+{
+  "enabled": true,
+  "mode": "openai",
+  "baseUrl": "https://api.minimax.chat/v1",
+  "apiKey": "sua-chave",
+  "model": "MiniMax-M2"
+}
+```
+
+Nesse modo a extensão fala **direto com o provedor**, no formato *Chat Completions* compatível com
+OpenAI:
+
+```
+POST {baseUrl}/chat/completions
+Authorization: Bearer {apiKey}
+Content-Type: application/json
+
+{ "model": "...", "messages": [ { "role": "system", ... }, { "role": "user", ... } ], "max_tokens": 400 }
+```
+
+A resposta é lida de `choices[0].message.content` (também aceita `reply`, `text`, `content`,
+`message` ou texto puro — o mesmo extrator do modo proxy).
+
+| `mode` | URL chamada | Autenticação |
+|---|---|---|
+| `openai` | `{baseUrl}/chat/completions` | `Authorization: Bearer {apiKey}` |
+| `anthropic` | `{baseUrl}/v1/messages` | `x-api-key: {apiKey}` + `anthropic-version` |
+| `proxy` | `{baseUrl}` | nenhuma (o proxy guarda a chave) |
+
+**Regras de segurança aplicadas:**
+
+* o arquivo é **lido com `fetch` + `JSON.parse`** — nada é executado;
+* a chave fica **só em memória** no service worker: nunca é gravada no `chrome.storage.local`
+  (verificado em `test/test_ai_local.py`);
+* o arquivo está no **`.gitignore`** — a chave não sobe para o GitHub nem entra no pacote publicado;
+* a URL e a chave **nunca** aparecem na UI de status (só o status "chave encontrada").
+
+> O modo direto é uma **exceção consciente** à regra original da spec (chave fora da extensão),
+> adicionada a pedido explícito do usuário. Quem quiser o padrão seguro usa o proxy: o comportamento
+> da extensão é o mesmo, só muda de onde sai a chave.

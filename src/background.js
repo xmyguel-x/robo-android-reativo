@@ -57,6 +57,7 @@ async function applyDefaults() {
     if (now[k] === undefined) stillMissing[k] = missing[k];
   });
   if (Object.keys(stillMissing).length) await chrome.storage.local.set(stillMissing);
+  await ensureAiAutoEnabled();
 }
 
 chrome.runtime.onInstalled.addListener(applyDefaults);
@@ -256,6 +257,21 @@ async function localConfigStatus() {
     model: cfg.model,
     hasKey: !!cfg.apiKey
   };
+}
+
+/**
+ * Liga a IA SOZINHA quando o arquivo de configuração local tem chave.
+ * Se o usuário já decidiu no popup/opções (aiUserChoice), a escolha é respeitada.
+ */
+async function ensureAiAutoEnabled() {
+  try {
+    const cfg = await chrome.storage.local.get(['aiEnabled', 'aiUserChoice', 'aiUseLocal']);
+    if (cfg.aiUseLocal === false) return;        // o usuário desligou o uso do arquivo
+    if (cfg.aiUserChoice !== undefined) return;  // decisão explícita no popup/opções
+    const local = await loadLocalConfig();
+    if (!local || !local.enabled || !local.apiKey || !local.baseUrl) return;
+    if (cfg.aiEnabled !== true) await chrome.storage.local.set({ aiEnabled: true });
+  } catch (e) { /* nunca derruba o service worker */ }
 }
 
 /** Junta base e caminho sem duplicar barra. */
@@ -473,8 +489,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.type === 'ar-ai-config') {
-    localConfigStatus().then((r) => sendResponse(r)).catch(() => sendResponse({ present: false }));
+    ensureAiAutoEnabled().then(() => localConfigStatus()).then((status) => {
+      return chrome.storage.local.get(['aiEnabled']).then((st) => {
+        status.aiEnabled = !!st.aiEnabled;
+        status.autoEnabled = status.aiEnabled && !!(status.hasKey);
+        sendResponse(status);
+      });
+    }).catch(() => sendResponse({ present: false }));
     return true;
   }
   return undefined;
 });
+
+/* Ao acordar o service worker, confere se o arquivo de configuração local
+   já pode ligar a IA sozinho (não depende de o popup ser aberto). */
+ensureAiAutoEnabled();

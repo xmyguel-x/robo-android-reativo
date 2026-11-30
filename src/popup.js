@@ -66,13 +66,14 @@
     return { ok: true, state: after, injected: true };
   }
 
-  function setToggle(id, value, patch) {
+  function setToggle(id, value, patch, extra) {
     const el = $(id);
     if (!el) return;
     el.checked = !!value;
     el.addEventListener('change', (e) => {
       const p = Object.assign({}, patch);
       p[patch.key] = e.target.checked;
+      if (extra) p[extra.key] = e.target.checked;   // aiUserChoice: o arquivo não re-liga sozinho
       chrome.storage.local.set(p);
       send({ type: 'ar-set', patch: p });
       if (patch.key === 'aiEnabled') renderAiStatus();
@@ -88,17 +89,25 @@
     const el = $('ai-status');
     if (!el) return;
     const stored = await chrome.storage.local.get(['aiEnabled', 'aiEndpoint']);
-    const on = !!stored.aiEnabled;
+    let on = !!stored.aiEnabled;
 
     let local = { present: false };
     try {
       local = await chrome.runtime.sendMessage({ type: 'ar-ai-config' }) || { present: false };
     } catch (e) { /* service worker dormindo: sem config local */ }
 
+    // o service worker pode ter ligado a IA sozinho (chave no arquivo)
+    if (local && typeof local.aiEnabled === 'boolean') {
+      const t = $('t-ai');
+      if (t && t.checked !== local.aiEnabled) t.checked = local.aiEnabled;
+      on = local.aiEnabled;
+    }
+
     const parts = [];
     if (local.present && local.hasKey) {
       parts.push('chave no arquivo: ' + escapeHtml(local.baseUrl || '?') +
-        (local.model ? ' (' + escapeHtml(local.model) + ')' : ''));
+        (local.model ? ' (' + escapeHtml(local.model) + ')' : '') +
+        (on ? '' : ' — ligue o toggle para usar'));
     } else if (stored.aiEndpoint) {
       parts.push('serviço: ' + escapeHtml(stored.aiEndpoint));
     } else {
@@ -114,7 +123,7 @@
     setToggle('t-enabled', stored.enabled !== false, { key: 'enabled' });
     setToggle('t-walk', stored.walk !== false, { key: 'walk' });
     setToggle('t-speak', !!stored.speak, { key: 'speak' });
-    setToggle('t-ai', !!stored.aiEnabled, { key: 'aiEnabled' });
+    setToggle('t-ai', !!stored.aiEnabled, { key: 'aiEnabled' }, { key: 'aiUserChoice' });
 
     // URL do serviço de IA direto no popup
     const endpoint = $('ai-endpoint');

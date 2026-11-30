@@ -100,6 +100,7 @@
       el.addEventListener('change', () => {
         const patch = {};
         patch[k] = el.checked;
+        if (k === 'aiEnabled') patch.aiUserChoice = el.checked;   // o arquivo não re-liga sozinho
         chrome.storage.local.set(patch);
         push(patch);
       });
@@ -112,9 +113,13 @@
         const res = await chrome.runtime.sendMessage({ type: 'ar-ai-config' });
         if (res && res.present) {
           localOut.textContent = res.hasKey
-            ? ('chave encontrada · ' + (res.baseUrl || '?') + (res.model ? ' · ' + res.model : ''))
+            ? ('chave encontrada · ' + (res.baseUrl || '?') + (res.model ? ' · ' + res.model : '') +
+               (res.aiEnabled ? ' · IA ligada' : ''))
             : 'arquivo existe, mas sem chave';
           localOut.className = 'val ' + (res.hasKey ? 'ok' : 'bad');
+          // a IA pode ter sido ligada sozinha pelo arquivo
+          const sw = $('aiEnabled');
+          if (sw && typeof res.aiEnabled === 'boolean') sw.checked = res.aiEnabled;
         } else {
           localOut.textContent = 'sem src/ai-config.local.json';
           localOut.className = 'val';

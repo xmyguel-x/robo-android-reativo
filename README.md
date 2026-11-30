@@ -143,8 +143,12 @@ Edite **`src/ai-config.local.json`** e cole a sua chave e a URL do serviço:
 }
 ```
 
-Depois: salve → `chrome://extensions` → **Recarregar** na extensão → ligue o toggle **Cérebro (IA)**
-(no popup ou em Opções). O arquivo já vem pronto no pacote; se você clonou do GitHub, copie
+Depois: salve → `chrome://extensions` → **Recarregar** na extensão. **Pronto — a IA liga sozinha**:
+com `"enabled": true` e a chave preenchida, a extensão acende o cérebro sozinha, sem precisar
+mexer em nenhum toggle. (Se você desligar o *Cérebro (IA)* na tela, a sua escolha vale: o arquivo
+não religa sozinho.)
+
+O arquivo já vem pronto no pacote; se você clonou do GitHub, copie
 `src/ai-config.exemplo.json` para `src/ai-config.local.json`.
 
 * `mode` — `openai` para qualquer API compatível com OpenAI (OpenAI, **MiniMax**, Groq, OpenRouter,
@@ -152,7 +156,8 @@ Depois: salve → `chrome://extensions` → **Recarregar** na extensão → ligu
   com backend (abaixo);
 * `baseUrl` — a base da API. A extensão acrescenta `/chat/completions` sozinha (no modo `anthropic`,
   `/v1/messages`). Se você colar a URL completa, ela é usada como está;
-* `model` — o nome do modelo.
+* `model` — o nome do modelo;
+* `enabled` — `true` faz a extensão **usar este arquivo e ligar a IA sozinha**.
 
 **Segurança:** esse arquivo está no `.gitignore` — a chave **não vai para o GitHub** e **não é
 gravada no navegador** (ela fica só em memória, enquanto a extensão está carregada). Não compartilhe

@@ -16,6 +16,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright
@@ -121,11 +122,18 @@ def main():
             )
             sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
 
+            # NÃO ligamos aiEnabled aqui de propósito: com a chave no arquivo,
+            # a extensão tem que ligar a IA sozinha.
             sw.evaluate("""async (cfg) => { await chrome.storage.local.set(cfg); }""", {
-                "aiEnabled": True,
                 "aiMode": "comentar",
                 "aiTimeout": 8000
             })
+            sw.evaluate("async () => { await chrome.storage.local.remove(['aiEnabled', 'aiUserChoice']); }")
+            time.sleep(1.5)   # o service worker já acordou e reavaliou o arquivo
+
+            auto = sw.evaluate("async () => (await chrome.storage.local.get(['aiEnabled'])).aiEnabled")
+            print("0) IA ligada sozinha pelo arquivo:", auto)
+            check(auto is True, "a IA liga sozinha com a chave no arquivo")
 
             page = ctx.new_page()
             page.set_viewport_size({"width": 1100, "height": 760})
@@ -192,6 +200,22 @@ def main():
             check("chave no arquivo" in pop_text, "o popup mostra que a chave está no arquivo")
             check(FAKE_KEY not in pop_text, "o popup não mostra a chave")
             pop.close()
+
+            # 5. escolha explícita do usuário tem prioridade
+            print("5) desligar na mão o arquivo não re-liga")
+            sw.evaluate("""async () => {
+                await chrome.storage.local.set({ aiEnabled: false, aiUserChoice: false });
+            }""")
+            # abrir as opções faz o service worker reavaliar o arquivo
+            opt2 = ctx.new_page()
+            opt2.goto(f"chrome-extension://{sw.url.split('/')[2]}/src/options.html")
+            opt2.wait_for_timeout(1500)
+            depois = sw.evaluate("async () => (await chrome.storage.local.get(['aiEnabled'])).aiEnabled")
+            print("   aiEnabled depois de desligar:", depois)
+            check(depois is False, "a escolha do usuário na tela vale mais que o arquivo")
+            check(len(FakeProvider.received) == 1,
+                  f"nenhuma chamada extra ao provedor ({len(FakeProvider.received)})")
+            opt2.close()
 
             ctx.close()
     finally:

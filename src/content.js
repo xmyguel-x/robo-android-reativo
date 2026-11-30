@@ -11,6 +11,8 @@
 
   if (window.__arMascotLoaded) return;
   window.__arMascotLoaded = true;
+  const VERSION = '1.1.0';          // compare com o manifest para detectar aba desatualizada
+  window.__arMascotVersion = VERSION;
 
   /* ------------------------------------------------------------------ *
    * Configurações
@@ -1641,6 +1643,7 @@
         }
         sendResponse({
           ok: true,
+          version: VERSION,
           selector: activeSelector || S.selector,
           mode: S.selector ? 'manual' : (activeMode || ''),
           count: msgs.length,
@@ -1663,6 +1666,15 @@
   /* ------------------------------------------------------------------ *
    * Boot
    * ------------------------------------------------------------------ */
+
+  // gancho de diagnóstico (útil para depurar no console do navegador)
+  window.__arDebug = function () {
+    return {
+      pos: Math.round(walk.pos), goal: walk.goal === null ? null : Math.round(walk.goal),
+      vx: Math.round(P.vx), y: Math.round(P.y), grounded: P.grounded, sleeping: sleeping,
+      stunUntil: P.stunUntil, walkOn: S.walk, pauseUntil: walk.pauseUntil, now: Date.now()
+    };
+  };
 
   buildDom();
   loadSettings();

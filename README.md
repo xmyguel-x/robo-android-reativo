@@ -110,6 +110,20 @@ Se a sua página for muito exótica, aponte manualmente:
 E **Redetectar automaticamente** volta para a detecção por conta própria. Você também pode digitar
 o seletor manualmente em **Opções → Leitura das mensagens**.
 
+### Se o popup parecer "mudo"
+
+Se nenhum botão do popup responder, o popup agora **diz o que está acontecendo** em vez de ficar
+silencioso. São três casos possíveis:
+
+| Situação | O que o popup mostra |
+|---|---|
+| A aba foi aberta **antes** de instalar/atualizar a extensão | O robô é **injetado na hora** (`chrome.scripting`) e os botões passam a funcionar |
+| A aba ainda roda a **versão antiga** do mascote | Status *Aba desatualizada* + botão **Atualizar esta aba** (recarrega a aba) |
+| A aba é uma página que bloqueia extensão (`chrome://`, loja do Chrome) | *Não consegui acessar esta aba: esta página não permite extensão…* |
+
+Na maioria dos casos, **recarregar a aba (F5)** já resolve — o content script só é injetado em
+páginas carregadas depois da instalação/atualização da extensão.
+
 ## Cérebro (IA): o Android respondendo com texto próprio
 
 Além de reagir e repetir a mensagem do assistente, o Android pode **responder**. A resposta é
@@ -184,12 +198,17 @@ param quando o robô para.
 
 ```bash
 cd android-robot-extension
-python3 -m http.server 8765 --bind 127.0.0.1 &
-python3 test/test_extension.py
+python3 test/test_extension.py     # mascote, detecção, reações, IA
+python3 test/test_popup.py         # botões do popup (sobe o servidor sozinho, se preciso)
 ```
 
 O teste carrega a extensão de verdade no Chromium, abre `test/mock-chat.html` e confere injeção
 do mascote, leitura da mensagem, detecção de cada reação, expressão resultante e locomoção.
+
+`test/test_popup.py` abre o **popup real** (`src/popup.html`) sobre a aba do chat e confere que os
+botões respondem, que os toggles gravam no `chrome.storage.local`, que o robô para/anda com o
+toggle *Andar*, que a injeção via `chrome.scripting` funciona (sem duplicar o mascote) e — o mais
+importante — que **uma falha aparece na tela** em vez de deixar todos os botões mudos.
 
 O mock aceita `?variant=` e reproduz cinco DOMs de chat diferentes — é o que prova a detecção
 automática:

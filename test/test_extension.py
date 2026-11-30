@@ -3,24 +3,54 @@
 Carrega a extensão de verdade no Chromium (headless=new suporta extensões),
 abre o chat simulado e confere:
   - injeção do mascote na página
-  - leitura da mensagem do assistente
+  - leitura da mensagem do assistente em 5 DOMs de chat diferentes
   - detecção da reação + animação correspondente
   - texto reproduzido no balão
+  - o cérebro: resposta original vinda de um backend de IA emulado
 Salva screenshots em test/shots/.
 """
+import json
 import os
+import shutil
 import sys
-import time
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright
 
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SHOTS = os.path.join(EXT, 'test', 'shots')
 PORT = int(os.environ.get("AR_TEST_PORT", "8765"))
+AI_PORT = int(os.environ.get("AR_AI_PORT", "8777"))
 
 os.makedirs(SHOTS, exist_ok=True)
 
 failures = []
+
+REPLY = "Boa! Já entendi o que você quer — deixa eu dar uma olhada nisso. 😄"
+
+
+class FakeBackend(BaseHTTPRequestHandler):
+    """Emula o backend de IA (ver docs/AI_BACKEND_CONTRACT.md)."""
+
+    received = []
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers.get('content-length') or 0)
+        raw = self.rfile.read(length)
+        try:
+            FakeBackend.received.append(json.loads(raw))
+        except Exception:  # noqa: BLE001
+            FakeBackend.received.append({'raw': raw.decode('utf-8', 'replace')})
+        body = json.dumps({"reply": REPLY}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
 
 
 def check(cond, label):
@@ -38,13 +68,26 @@ CHROME_CANDIDATES = [
 
 
 def find_chrome():
-    for candidate in CHROME_CANDIDATES:
+    """Procura um Chromium completo — o headless shell não carrega extensões."""
+    import glob
+    candidates = list(CHROME_CANDIDATES)
+    candidates += sorted(glob.glob("/root/.cache/ms-playwright/chromium-*/chrome-linux64/chrome"))
+    candidates += sorted(glob.glob("/root/.cache/ms-playwright/chromium-*/chrome-linux/chrome"))
+    candidates += sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome")))
+    for candidate in candidates:
         if os.path.exists(candidate):
             return candidate
     return None
 
 
 def main():
+    backend = ThreadingHTTPServer(("127.0.0.1", AI_PORT), FakeBackend)
+    threading.Thread(target=backend.serve_forever, daemon=True).start()
+    print(f"backend de IA falso em http://127.0.0.1:{AI_PORT}/\n")
+
+    # perfil limpo: o teste começa sempre do mesmo estado
+    shutil.rmtree("/tmp/ar-profile", ignore_errors=True)
+
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             user_data_dir="/tmp/ar-profile",
@@ -155,6 +198,67 @@ def main():
         cls = page.locator("#ar-root .ar-robot").get_attribute("class")
         check("ar-react-" in cls, f"classe de reação aplicada ({cls})")
         page.screenshot(path=os.path.join(SHOTS, "08-reacao-irritado.png"))
+
+        # 6. o cérebro: o Android responde com ajuda da IA
+        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        sw.evaluate("""async (cfg) => { await chrome.storage.local.set(cfg); }""", {
+            "aiEnabled": True,
+            "aiMode": "comentar",
+            "aiEndpoint": f"http://127.0.0.1:{AI_PORT}/",
+            "aiTimeout": 8000
+        })
+
+        FakeBackend.received = []
+        page.goto(f"http://127.0.0.1:{PORT}/test/mock-chat.html?variant=role")
+        try:
+            page.wait_for_function(
+                "() => (document.querySelector('#ar-root .ar-line-robot')||{}).textContent?.length > 3",
+                timeout=20000,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print("       (timeout aguardando resposta da IA)", exc)
+
+        robot_lines = page.evaluate(
+            "() => [...document.querySelectorAll('#ar-root .ar-line-robot')].map(e => e.textContent)")
+        check(bool(robot_lines), f"o Android falou a resposta da IA ({robot_lines[:1]})")
+        check(REPLY in " ".join(robot_lines), "a resposta veio do backend de IA")
+        check(len(FakeBackend.received) == 1,
+              f"o backend foi chamado exatamente uma vez ({len(FakeBackend.received)})")
+        if FakeBackend.received:
+            body = FakeBackend.received[0]
+            check("Estou pronto para ajudar" in str(body.get("message", "")),
+                  "a mensagem do assistente foi enviada para a IA")
+            check(bool(body.get("personality")), "a personalidade foi enviada")
+            check(isinstance(body.get("context"), list), "o contexto foi enviado")
+
+        # a resposta do Android não pode gerar nova chamada (loop)
+        page.wait_for_timeout(6000)
+        check(len(FakeBackend.received) == 1,
+              f"nenhuma chamada extra (loop) — total {len(FakeBackend.received)}")
+
+        # o balão continua reproduzindo a mensagem do assistente
+        bubble_text = page.locator("#ar-root .ar-text").inner_text()
+        check("Estou pronto para ajudar" in bubble_text or REPLY in bubble_text,
+              "o balão mostra a mensagem ou a resposta do Android")
+
+        # 7. conversa direta com o Android (campo do balão)
+        page.evaluate("""() => {
+            const input = document.querySelector('#ar-root .ar-input');
+            input.value = 'me ajuda com uma função';
+            input.form.dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+        }""")
+        try:
+            page.wait_for_function(
+                "() => document.querySelectorAll('#ar-root .ar-line-user').length > 0",
+                timeout=12000,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print("       (timeout aguardando a conversa)", exc)
+        check(page.locator("#ar-root .ar-line-user").count() > 0,
+              "a mensagem escrita no balão entrou na conversa")
+        check(len(FakeBackend.received) == 2,
+              f"o backend foi chamado para a conversa também ({len(FakeBackend.received)})")
+        page.screenshot(path=os.path.join(SHOTS, "09-ia-respondeu.png"))
 
         ctx.close()
 

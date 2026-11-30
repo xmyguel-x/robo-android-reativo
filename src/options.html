@@ -32,11 +32,12 @@
     .field + .field { border-top: 1px solid #f2efe7; }
     .field label { font-weight: 500; }
     .field label small { display: block; font-weight: 400; color: #8b8a82; font-size: 12px; }
-    input[type="text"], select {
+    input[type="text"], select, textarea {
       font-family: inherit; font-size: 13px; padding: 8px 10px; width: 100%;
       border: 1px solid #e2e0d8; border-radius: 9px; background: #fbfbf9; color: #14171e;
     }
-    input[type="text"]:focus, select:focus { outline: 2px solid #a4c63955; border-color: #a4c639; }
+    input[type="text"]:focus, select:focus, textarea:focus { outline: 2px solid #a4c63955; border-color: #a4c639; }
+    textarea { resize: vertical; line-height: 1.5; }
     input[type="range"] { width: 100%; accent-color: #a4c639; }
     .row-inline { display: flex; gap: 8px; }
     button {
@@ -47,6 +48,8 @@
     button:hover { background: #f4f6ef; transform: translateY(-1px); }
     button.green { background: #a4c639; border-color: #a4c639; color: #1d2606; }
     .val { font-size: 12px; color: #7c7a72; min-width: 46px; text-align: right; }
+    .val.ok { color: #2f6f2f; font-weight: 600; }
+    .val.bad { color: #b42318; font-weight: 600; }
     .switch { position: relative; width: 40px; height: 23px; flex: none; display: inline-block; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider { position: absolute; inset: 0; cursor: pointer; background: #dfe3e8; border-radius: 999px; transition: background .18s; }
@@ -110,6 +113,47 @@
     </section>
 
     <section>
+      <h2>Cérebro do Android (IA)</h2>
+      <div class="field">
+        <label>Respostas inteligentes<small>O Android responde com texto próprio, gerado por IA</small></label>
+        <span class="switch"><input type="checkbox" id="aiEnabled"><span class="slider"></span></span>
+      </div>
+      <div class="field">
+        <label>Quando responder</label>
+        <select id="aiMode">
+          <option value="comentar">Comentar a mensagem do assistente</option>
+          <option value="responder">Responder às suas mensagens</option>
+          <option value="ambos">Fazer os dois</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Serviço de IA<small>URL do seu backend — a chave fica lá, não na extensão</small></label>
+        <input type="text" id="aiEndpoint" placeholder="https://meu-proxy.exemplo.com/robo">
+      </div>
+      <div class="field">
+        <label>Personalidade<small>Instrução enviada ao modelo</small></label>
+        <textarea id="aiPersonality" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label>Tempo limite<small>Quanto esperar pelo backend</small></label>
+        <div class="row-inline"><input type="range" id="aiTimeout" min="5000" max="60000" step="1000"><span class="val" id="aiTimeout-val"></span></div>
+      </div>
+      <div class="field">
+        <label>Conexão</label>
+        <div class="row-inline">
+          <button id="b-ai-test">Testar conexão</button>
+          <span class="val" id="ai-status">—</span>
+        </div>
+      </div>
+      <p class="note">
+        Sem backend configurado o Android usa o <strong>mini cérebro local</strong> (respostas curtas,
+        sem internet e sem chave nenhuma). A chave da API nunca é salva na extensão — ela fica no
+        seu backend; veja <code>tools/proxy-exemplo.py</code> e o contrato em
+        <code>docs/AI_BACKEND_CONTRACT.md</code>.
+      </p>
+    </section>
+
+    <section>
       <h2>Aparência</h2>
       <div class="field">
         <label>Tamanho do robô</label>
@@ -122,6 +166,14 @@
       <div class="field">
         <label>Esconder balão<small>0 = nunca esconder</small></label>
         <div class="row-inline"><input type="range" id="hideAfterMs" min="0" max="30000" step="1000"><span class="val" id="hideAfterMs-val"></span></div>
+      </div>
+      <div class="field">
+        <label>Dormir sozinho<small>Tempo parado sem mensagem · 0 = nunca</small></label>
+        <div class="row-inline"><input type="range" id="sleepAfterMs" min="0" max="180000" step="5000"><span class="val" id="sleepAfterMs-val"></span></div>
+      </div>
+      <div class="field">
+        <label>Robô interativo<small>Arrastar e arremessar, clique (cutucar), duplo clique (giro), segurar (carinho)</small></label>
+        <span class="switch"><input type="checkbox" id="interact"><span class="slider"></span></span>
       </div>
       <div class="field">
         <label>Mostrar etiqueta de reação<small>Nome do humor detectado</small></label>

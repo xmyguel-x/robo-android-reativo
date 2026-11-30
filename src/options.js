@@ -11,10 +11,14 @@
     pitch: 'ttsPitch',
     scale: 'scale',
     bubbleWidth: 'bubbleWidth',
-    hideAfterMs: 'hideAfterMs'
+    hideAfterMs: 'hideAfterMs',
+    sleepAfterMs: 'sleepAfterMs',
+    aiTimeout: 'aiTimeout'
   };
   const RANGES = Object.keys(KEYMAP);
-  const CHECKS = ['speak', 'badge'];
+  const CHECKS = ['speak', 'badge', 'interact', 'aiEnabled'];
+  const SELECTS = ['aiMode'];
+  const TEXTS = ['aiEndpoint', 'aiPersonality'];
 
   function fmt(key, v) {
     if (key === 'settle') return Math.round(v) + ' ms';
@@ -22,6 +26,8 @@
     if (key === 'scale') return Math.round(v * 100) + '%';
     if (key === 'bubbleWidth') return Math.round(v) + ' px';
     if (key === 'hideAfterMs') return v === 0 ? 'nunca' : Math.round(v / 1000) + ' s';
+    if (key === 'sleepAfterMs') return v === 0 ? 'nunca' : Math.round(v / 1000) + ' s';
+    if (key === 'aiTimeout') return Math.round(v / 1000) + ' s';
     return v;
   }
 
@@ -64,6 +70,29 @@
         push(patch);
       });
     });
+    SELECTS.forEach((k) => {
+      const el = $(k);
+      if (!el) return;
+      if (stored[k] !== undefined) el.value = stored[k];
+      el.addEventListener('change', () => {
+        const patch = {};
+        patch[k] = el.value;
+        chrome.storage.local.set(patch);
+        push(patch);
+      });
+    });
+
+    TEXTS.forEach((k) => {
+      const el = $(k);
+      if (!el) return;
+      if (stored[k] !== undefined) el.value = stored[k];
+      el.addEventListener('change', () => {
+        const patch = {};
+        patch[k] = el.value;
+        chrome.storage.local.set(patch);
+      });
+    });
+
     CHECKS.forEach((k) => {
       const el = $(k);
       if (!el) return;
@@ -105,12 +134,35 @@
       });
     });
 
+    $('b-ai-test').addEventListener('click', async () => {
+      const out = $('ai-status');
+      out.textContent = 'testando…';
+      try {
+        const res = await chrome.runtime.sendMessage({ type: 'ar-ai-test' });
+        if (res && res.ok) {
+          out.textContent = 'conectado (' + (res.ms || 0) + ' ms)';
+          out.className = 'val ok';
+        } else {
+          out.textContent = (res && res.status === 'desconectado') ? 'desconectado' : 'erro';
+          out.className = 'val bad';
+          if (res && res.error) out.title = res.error;
+        }
+      } catch (err) {
+        out.textContent = 'erro';
+        out.className = 'val bad';
+        out.title = String(err && err.message ? err.message : err);
+      }
+    });
+
     $('b-reset').addEventListener('click', async () => {
+      const keep = await chrome.storage.local.get(['aiPersonality']);
       await chrome.storage.local.clear();
       await chrome.storage.local.set({
         enabled: true, walk: true, speak: false, ttsRate: 1.05, ttsPitch: 1,
         ttsVoice: '', bubbleWidth: 320, scale: 1, selector: '', settleMs: 650,
-        hideAfterMs: 9000, badge: true
+        hideAfterMs: 9000, badge: true, interact: true, sleepAfterMs: 45000,
+        aiEnabled: false, aiEndpoint: '', aiMode: 'comentar', aiTimeout: 20000,
+        aiMaxTokens: 400, aiPersonality: keep.aiPersonality || ''
       });
       location.reload();
     });

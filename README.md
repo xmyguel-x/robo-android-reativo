@@ -12,12 +12,32 @@ com a mensagem transcrita em um balão de fala.
 |---|---|
 | **Lê a mensagem** | Observa o DOM e captura o texto do assistente (com streaming: espera o texto parar) |
 | **Acha o chat sozinho** | 3 camadas de detecção — manual, marcador no DOM e descoberta estrutural |
-| **Sente a reação** | Léxico PT-BR/EN + emoji + pontuação → 14 humores detectáveis |
+| **Sente a reação** | Léxico PT-BR/EN + emoji + pontuação → 15 humores detectáveis |
 | **Anima** | Cada humor tem uma animação de corpo, uma expressão facial e partículas |
 | **Fala** | Balão com efeito de máquina de escrever (e voz opcional via Web Speech API) |
 | **Anda** | Passeia pelo rodapé com ciclo de passos real (as pernas giram com a distância percorrida) |
+| **Responde (IA)** | Com um backend configurado, o Android responde com texto próprio — a chave fica no servidor |
 
-Tudo roda localmente no navegador. Nenhum texto é enviado para fora.
+Tudo roda localmente no navegador. **Por padrão nenhum texto sai do navegador** — só quando você
+ligar a IA e apontar um backend (veja a seção *Cérebro (IA)*).
+
+## Interação e física
+
+O robô tem física própria (gravidade, quique, inércia) e responde ao mouse/toque. Dá para desligar em **Opções → Robô interativo**.
+
+| Ação | O que acontece |
+| --- | --- |
+| Passar o mouse por cima | Ele acena |
+| Clique | Pula e fala uma frase curta (se estiver dormindo, acorda assustado) |
+| Cliques repetidos (5×) | Fica irritado |
+| Duplo clique | Pulo com giro no ar |
+| Segurar parado (~0,6 s) | Carinho: olhos de coração |
+| Arrastar | Ele é levantado: pernas e braços balançam, corpo inclina como pêndulo |
+| Soltar em movimento | Arremesso com gravidade, quica no chão e nas paredes, levanta poeira; queda forte deixa ele tonto |
+| Cursor na tela | Olhos e cabeça seguem o cursor (sem cursor, ele olha ao redor) |
+| Parado | Se espreguiça/boceja, dá pulinhos e acena de vez em quando |
+
+Animação: passos com aceleração suave, inclinação ao andar, antenas e cabeça elásticas (molas), squash & stretch ao pular e pousar, sombra que encolhe com a altura.
 
 ## Reações reconhecidas
 
@@ -90,21 +110,69 @@ Se a sua página for muito exótica, aponte manualmente:
 E **Redetectar automaticamente** volta para a detecção por conta própria. Você também pode digitar
 o seletor manualmente em **Opções → Leitura das mensagens**.
 
+## Cérebro (IA): o Android respondendo com texto próprio
+
+Além de reagir e repetir a mensagem do assistente, o Android pode **responder**. A resposta é
+gerada por um modelo de linguagem, com a personalidade dele — não é uma paráfrase do que chegou.
+
+**A chave da API nunca entra na extensão.** Ela fica no seu backend; a extensão só conhece a
+URL dele.
+
+### 1. Suba um backend (exemplo pronto)
+
+```bash
+export ROBO_AI_KEY="sua-chave"
+export ROBO_AI_BASE_URL="https://api.openai.com/v1"   # qualquer endpoint compatível
+export ROBO_AI_MODEL="gpt-4o-mini"
+python3 tools/proxy-exemplo.py --port 8787
+```
+
+### 2. Aponte a extensão
+
+`chrome://extensions` → **Opções** → **Cérebro do Android (IA)**:
+
+* **Respostas inteligentes** — liga/desliga;
+* **Quando responder** — comentar a mensagem do assistente, responder às suas mensagens, ou os dois;
+* **Serviço de IA** — `http://127.0.0.1:8787/`;
+* **Testar conexão** — mostra *conectado*, *desconectado* ou *erro*.
+
+Sem backend configurado, o Android usa o **mini cérebro local**: respostas curtas, sem internet e
+sem chave nenhuma. O recurso continua funcionando (e testável) sem nenhum setup.
+
+O contrato do backend está em [`docs/AI_BACKEND_CONTRACT.md`](docs/AI_BACKEND_CONTRACT.md) e a
+auditoria da implementação em [`docs/AI_INTEGRATION_AUDIT.md`](docs/AI_INTEGRATION_AUDIT.md).
+
+### Conversando direto com ele
+
+Com a IA ligada aparece um campo no balão: escreva e o Android responde (e reage ao tom da própria
+resposta). A resposta do Android **nunca** é enviada de volta para o campo do chat do site — ela
+vive só no balão.
+
+### Proteções
+
+* cada mensagem vira **uma** chamada (dedup por hash + trava de execução);
+* a resposta do Android não entra no DOM da página, então **não há loop**;
+* só a mensagem atual e até 3 turnos de contexto vão para o backend (limite de 2000 caracteres);
+* timeout, limite de tamanho e tratamento de erro — se o backend cair, o mini cérebro assume;
+* o texto do modelo é apenas exibido e falado: nunca é executado nem vira instrução.
+
 ## Opções
 
+* **Cérebro (IA)** — liga/desliga, quando responder, endpoint, personalidade, timeout e teste de conexão.
 * **Voz** — ativar leitura em voz alta, escolher a voz, velocidade e tom.
 * **Aparência** — tamanho do robô, largura do balão, tempo até o balão sumir, etiqueta de humor.
-* **Ajustes rápidos** no popup: robô ativo, andar, falar.
+* **Ajustes rápidos** no popup: robô ativo, andar, falar, cérebro e "Falar com o robô agora".
 
 ## Como funciona por dentro
 
 ```
-src/content.js   mascote, motor de caminhada, detecção de reação, balão
+src/content.js   mascote, física, detecção de reação, balão, fluxo da IA
 src/robot.css    layout do balão, expressões, keyframes de cada reação
 src/popup.*      atalhos rápidos + seleção do elemento na página
 src/options.*    preferências completas
-src/background.js  padrões de configuração na instalação
-tools/           gerador da capa SVG e restauração dos ícones
+src/background.js  padrões, mini cérebro local e ponte com o backend de IA
+tools/           capa SVG, restauração dos ícones e proxy de exemplo
+docs/            contrato do backend e auditoria da integração
 ```
 
 O robô é um SVG articulado montado à mão: cabeça, antenas, corpo, braços e pernas são grupos
@@ -138,8 +206,17 @@ As capturas ficam em `test/shots/`.
 
 ## Privacidade
 
-A extensão não faz requisições de rede. Todo o processamento (leitura do DOM, detecção de humor,
-animação e voz) acontece no navegador.
+**Sem a IA ligada**, a extensão não faz nenhuma requisição de rede: leitura do DOM, detecção de
+humor, animação e voz acontecem inteiramente no navegador.
+
+**Com a IA ligada**, a mensagem atual do chat (mais até 3 turnos de contexto, no máximo 2000
+caracteres) é enviada ao **backend que você configurou** — nunca à OpenAI/Anthropic/etc.
+direto, porque a extensão não guarda chave de API. O texto do modelo é apenas exibido e falado:
+nada é executado, nada é injetado no chat do site, e o histórico de mensagens não é registrado
+em log pelo proxy de exemplo.
+
+O botão *Testar conexão* mostra o estado da conexão (conectado / desconectado / erro) para você
+saber exatamente para onde o texto está indo.
 
 ## Licença
 

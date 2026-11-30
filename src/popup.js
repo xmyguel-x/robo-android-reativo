@@ -41,10 +41,11 @@
   }
 
   async function init() {
-    const stored = await chrome.storage.local.get(['enabled', 'walk', 'speak']);
+    const stored = await chrome.storage.local.get(['enabled', 'walk', 'speak', 'aiEnabled']);
     setToggle('t-enabled', stored.enabled !== false, { key: 'enabled' });
     setToggle('t-walk', stored.walk !== false, { key: 'walk' });
     setToggle('t-speak', !!stored.speak, { key: 'speak' });
+    setToggle('t-ai', !!stored.aiEnabled, { key: 'aiEnabled' });
 
     $('options').addEventListener('click', (e) => {
       e.preventDefault();
@@ -71,6 +72,12 @@
         const mode = MODE_LABEL[res.mode] || 'procurando o chat…';
         $('status').innerHTML = '<b>' + mode + '</b>';
       }
+    });
+
+    $('b-chat').addEventListener('click', async () => {
+      await activeTab();
+      await send({ type: 'ar-chat-open' });
+      window.close();
     });
 
     await activeTab();

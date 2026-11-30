@@ -97,6 +97,10 @@
       const v = document.getElementById('input').value.trim();
       if (v) { push(v); document.getElementById('input').value = ''; }
     });
+    // atalhos para os testes: mensagem só do usuário e só do assistente
+    window.__pushUser = function (text) { build('user', text); };
+    window.__pushAssistant = function (text) { build('assistant', text); };
+
     document.querySelectorAll('button[data-preset]').forEach((b) => {
       b.addEventListener('click', () => push(b.dataset.preset));
     });

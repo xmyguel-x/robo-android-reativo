@@ -41,12 +41,36 @@
 
 /* ---------- robô ---------- */
 
+.ar-lift {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+
 .ar-robot {
   position: absolute;
   left: 20px;
   bottom: 0;
   width: 120px;
   transform-origin: 50% 100%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ar-actor.ar-dragging .ar-robot { cursor: grabbing; }
+
+/* camada de física: inclinação e squash & stretch a partir dos pés */
+.ar-phys {
+  transform-origin: 50% 100%;
+  will-change: transform;
 }
 
 .ar-svg {
@@ -70,6 +94,11 @@
   stroke-linecap: round;
 }
 
+/* antenas elásticas: pivô na base, ângulo vem da física */
+.ar-svg .ar-ant { transform-box: fill-box; }
+.ar-svg .ar-ant-l { transform-origin: 100% 100%; transform: rotate(var(--ar-ant-l, 0deg)); }
+.ar-svg .ar-ant-r { transform-origin: 0% 100%; transform: rotate(var(--ar-ant-r, 0deg)); }
+
 /* membros articulados: origem no topo do próprio desenho (ombro / quadril) */
 .ar-svg .ar-leg,
 .ar-svg .ar-arm {
@@ -84,12 +113,19 @@
 
 .ar-svg .ar-head {
   transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-origin: 8% 100%;
+  /* a "boca" é a fenda entre cabeça e tronco: --ar-gap abre a cabeça (sobe + inclina) */
+  transform: translateY(calc(var(--ar-gap, 0) * -1.1px)) rotate(calc(var(--ar-gap, 0) * -0.75deg + var(--ar-head-rot, 0deg)));
+  transition: transform 0.06s linear;
 }
 
 /* ---------- expressões ---------- */
 
-.ar-svg .ar-face { display: none; }
+.ar-svg .ar-face {
+  display: none;
+  /* o olhar acompanha o cursor */
+  transform: translate(calc(var(--ar-ex, 0) * 1px), calc(var(--ar-ey, 0) * 1px));
+}
 .ar-svg[data-face='neutral'] .ar-face-neutral,
 .ar-svg[data-face='happy'] .ar-face-happy,
 .ar-svg[data-face='excited'] .ar-face-excited,
@@ -101,7 +137,8 @@
 .ar-svg[data-face='confused'] .ar-face-confused,
 .ar-svg[data-face='tired'] .ar-face-tired,
 .ar-svg[data-face='scared'] .ar-face-scared,
-.ar-svg[data-face='proud'] .ar-face-proud {
+.ar-svg[data-face='proud'] .ar-face-proud,
+.ar-svg[data-face='sleeping'] .ar-face-sleeping {
   display: inline;
 }
 
@@ -134,25 +171,17 @@
   50% { transform: scale(1.012, 0.988); }
 }
 
-.ar-svg .ar-mouth { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
-.ar-svg .ar-mouth .ar-fill { fill: #fff; stroke: none; }
-
-.ar-svg .ar-mouth-talk {
-  fill: #fff;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
+/* dormindo: olhos fechados, sem piscar; cabeça pousa no tronco e respira devagar */
+.ar-svg.is-sleeping .ar-eyes { animation: none; }
+.ar-svg.is-sleeping:not(.is-speaking) .ar-head {
+  transition: none;
+  animation: ar-snore 4s ease-in-out infinite;
 }
+.ar-svg.is-sleeping .ar-body { animation-duration: 4s; }
 
-.ar-svg.is-speaking .ar-mouth-talk {
-  opacity: 1;
-  animation: ar-talk 0.28s ease-in-out infinite alternate;
-}
-.ar-svg.is-speaking .ar-face .ar-mouth { opacity: 0; }
-
-@keyframes ar-talk {
-  from { transform: scale(0.55, 0.35); }
-  to   { transform: scale(0.95, 1.25); }
+@keyframes ar-snore {
+  0%, 100% { transform: translateY(1.5px) rotate(0deg); }
+  50% { transform: translateY(-0.5px) rotate(-1.4deg); }
 }
 
 /* piscada */
@@ -284,6 +313,88 @@
   50%, 100% { opacity: 0; }
 }
 
+/* ---------- conversa com o Android (IA) ---------- */
+
+.ar-log {
+  display: none;
+  max-height: 132px;
+  overflow-y: auto;
+  margin: 9px 0 0;
+  padding: 7px 9px;
+  background: #f7f9f3;
+  border: 1px solid #eceff2;
+  border-radius: 12px;
+  scrollbar-width: thin;
+}
+
+.ar-line {
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 2px 0;
+  color: #2a303c;
+  word-break: break-word;
+}
+
+.ar-line-user { color: #85837b; }
+.ar-line-user::before { content: 'você: '; font-weight: 600; color: #a3a19a; }
+.ar-line-robot::before { content: 'android: '; font-weight: 600; color: #4e6b12; }
+.ar-line-assistant::before { content: 'assistente: '; font-weight: 600; color: #8a8577; }
+.ar-line-erro { color: #b42318; }
+.ar-line-erro::before { content: 'erro: '; font-weight: 600; }
+
+.ar-form {
+  display: none;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ar-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  border: 1px solid #e2e6ec;
+  border-radius: 9px;
+  background: #fff;
+  color: #14171e;
+}
+
+.ar-input:focus { outline: 2px solid #a4c63955; border-color: #a4c639; }
+
+.ar-send {
+  flex: none;
+  border: 0;
+  background: #a4c639;
+  color: #1d2606;
+  font-size: 13px;
+  font-weight: 700;
+  width: 32px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.ar-send:hover { background: #96b733; }
+
+/* poeira ao pousar */
+.ar-dust {
+  position: absolute;
+  bottom: 6px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: rgba(130, 140, 160, 0.55);
+  pointer-events: none;
+  animation: ar-dust 0.65s ease-out forwards;
+}
+
+@keyframes ar-dust {
+  0% { opacity: 0.8; transform: translate(0, 0) scale(0.5); }
+  100% { opacity: 0; transform: translate(var(--ar-dx, 0px), -16px) scale(calc(var(--ar-s, 1) * 2)); }
+}
+
 /* ---------- partículas de reação ---------- */
 
 .ar-fx {
@@ -314,6 +425,18 @@
 .ar-p.rise { animation: ar-rise 1.5s ease-out forwards; }
 .ar-p.fall { animation: ar-fall 1.7s ease-in forwards; }
 .ar-p.drift { animation: ar-drift 1.6s ease-out forwards; }
+.ar-p.zz {
+  color: #64748b;
+  font-weight: 800;
+  text-shadow: 0 1px 0 #fff, 0 0 4px rgba(255, 255, 255, 0.9);
+  animation: ar-zz 2.7s ease-out forwards;
+}
+
+@keyframes ar-zz {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5) rotate(-6deg); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--ar-dx, 20px)), -80px) scale(1.35) rotate(10deg); }
+}
 
 @keyframes ar-rise {
   0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); }
@@ -348,6 +471,7 @@
 .ar-robot.ar-react-spin { animation: ar-spin 1.1s cubic-bezier(0.3, 0.8, 0.3, 1); }
 .ar-robot.ar-react-chest { animation: ar-chest 1.1s ease-in-out; }
 .ar-robot.ar-react-glitch { animation: ar-glitch 0.7s steps(2) 3; }
+.ar-robot.ar-react-snooze { animation: ar-snooze 1.4s ease-in-out; }
 .ar-robot.ar-react-nod { animation: ar-nod 0.9s ease-in-out; }
 
 @keyframes ar-bounce {
@@ -443,6 +567,11 @@
   100% { transform: translate(0, 0); filter: none; }
 }
 
+@keyframes ar-snooze {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(2px) rotate(1.5deg); }
+}
+
 @keyframes ar-nod {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   30% { transform: translateY(4px) rotate(0deg); }
@@ -479,6 +608,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ar-svg .ar-eyes { animation: none; }
+  .ar-svg .ar-head { transition: none; }
+  .ar-dust { display: none; }
+  .ar-svg.is-sleeping .ar-head { animation: none !important; }
   .ar-robot[class*='ar-react-'] { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .ar-p { display: none; }
 }

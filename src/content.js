@@ -28,7 +28,11 @@
     selector: '',        // seletor CSS da mensagem do assistente (vazio = auto)
     settleMs: 650,       // tempo que o texto precisa ficar parado (streaming)
     hideAfterMs: 9000,   // esconde o balão após a fala
-    badge: true
+    badge: true,
+    interact: true,      // permite arrastar, cutucar e fazer carinho no robô
+    sleepAfterMs: 45000, // dorme sozinho após esse tempo sem mensagem (0 = nunca)
+    aiEnabled: false,    // respostas inteligentes do Android
+    aiMode: 'comentar'   // comentar | responder | ambos
   };
 
   const S = Object.assign({}, DEFAULTS);
@@ -47,6 +51,7 @@
     scared:    { label: 'assustado',   color: '#0ea5e9', face: 'scared',    anim: 'tremble',  fx: [['drop', '●']] },
     celebrate: { label: 'comemorando', color: '#10b981', face: 'excited',   anim: 'spin',     fx: [['confetti', '●']] },
     proud:     { label: 'orgulhoso',   color: '#f59e0b', face: 'proud',     anim: 'chest',    fx: [['sparkle', '✦']] },
+    sleeping:  { label: 'dormindo',    color: '#64748b', face: 'sleeping',  anim: 'snooze',   fx: [] },
     error:     { label: 'deu ruim',    color: '#ef4444', face: 'angry',     anim: 'glitch',   fx: [['mark', '✕']] }
   };
 
@@ -67,6 +72,7 @@
     scared: ['medo', 'assustado', 'assustada', 'panico', 'perigo', 'cuidado', 'alerta', 'scared', 'afraid', 'danger', 'panic', 'warning', 'careful', 'atencao'],
     celebrate: ['parabens', 'parabéns', 'congratulo', 'congratulacoes', 'comemorar', 'vitoria', 'celebrar', 'celebrate', 'congrats', 'congratulations', 'victory', 'hooray', 'we did it', 'finalmente'],
     proud: ['orgulho', 'orgulhoso', 'orgulhosa', 'orgulhooso', 'conquistei', 'proud', 'accomplished', 'nailed it', 'orgulho de'],
+    sleeping: ['dormir', 'dormindo', 'dorme', 'dormiu', 'sonolento', 'sonolenta', 'soneca', 'cochilar', 'cochilo', 'boa noite', 'bom sono', 'bons sonhos', 'sonhos', 'ate amanha', 'sleep', 'sleeping', 'asleep', 'sleepy', 'goodnight', 'good night', 'bedtime', 'zzz'],
     error: ['erro', 'falha', 'falhou', 'nao funcionou', 'quebrou', 'problema', 'bug', 'exception', 'error', 'failed', 'failure', 'broken', "didn't work", "doesn't work", 'crashou', 'consegui corrigir']
   };
 
@@ -82,7 +88,7 @@
     '\u{1F631}': 'scared', '\u{1F628}': 'scared', '\u{1F630}': 'scared',
     '\u{1F633}': 'surprised', '\u{1F6A8}': 'scared',
     '\u{1F914}': 'thinking', '\u{1F928}': 'confused', '\u{1F615}': 'confused',
-    '\u{1F971}': 'tired', '\u{1F62A}': 'tired', '\u{1F634}': 'tired',
+    '\u{1F971}': 'tired', '\u{1F62A}': 'sleeping', '\u{1F634}': 'sleeping', '\u{1F4A4}': 'sleeping',
     '\u{1F389}': 'celebrate', '\u{1F38A}': 'celebrate', '\u{1F973}': 'celebrate',
     '\u{1F3AF}': 'celebrate', '\u{1F44F}': 'celebrate', '\u{1F64C}': 'celebrate',
     '\u{1F525}': 'excited', '\u{1F4AA}': 'excited', '\u{2728}': 'excited',
@@ -180,57 +186,58 @@
     '    <g class="ar-arm ar-arm-r"><rect class="ar-limb" x="174" y="82" width="27" height="82" rx="13.5"/></g>',
     '  </g>',
     '  <g class="ar-body"><path d="M40 78 H166 V176 A14 14 0 0 1 152 190 H54 A14 14 0 0 1 40 176 Z"/></g>',
-    '  <g class="ar-antennas">',
-    '    <path d="M61 2 L73 26"/>',
-    '    <path d="M146 2 L134 26"/>',
-    '  </g>',
     '  <g class="ar-head">',
+    '  <g class="ar-antennas">',
+    '    <path class="ar-ant ar-ant-l" d="M61 2 L73 26"/>',
+    '    <path class="ar-ant ar-ant-r" d="M146 2 L134 26"/>',
+    '  </g>',
     '    <path class="ar-head-shape" d="M40 75 A63 57 0 0 1 166 75 Z"/>',
     '    <g class="ar-face ar-face-neutral"><g class="ar-eyes">', EYE(73.5, 48, 5.4), EYE(132.5, 48, 5.4), '</g></g>',
     '    <g class="ar-face ar-face-happy"><g class="ar-eyes">',
     '      ', ARC('M67.5 51.5 q6 -7 12 0'), ARC('M126.5 51.5 q6 -7 12 0'),
-    '    </g><g class="ar-mouth">', ARC('M90 63 q13 9 26 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-excited"><g class="ar-eyes">',
     '      <path class="ar-star" transform="translate(73.5,47) scale(1.05)" d="', STAR, '"/>',
     '      <path class="ar-star" transform="translate(132.5,47) scale(1.05)" d="', STAR, '"/>',
-    '    </g><g class="ar-mouth">', ARC('M89 62 q14 11 28 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-love"><g class="ar-eyes">',
     '      <path class="ar-heart" transform="translate(73.5,45) scale(1.25)" d="', HEART, '"/>',
     '      <path class="ar-heart" transform="translate(132.5,45) scale(1.25)" d="', HEART, '"/>',
-    '    </g><g class="ar-mouth">', ARC('M90 63 q13 9 26 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-sad"><g class="ar-eyes">',
     '      ', ARC('M67.5 45 q6 7 12 0'), ARC('M126.5 45 q6 7 12 0'),
-    '    </g><g class="ar-mouth">', ARC('M90 67 q13 -9 26 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-angry"><g class="ar-eyes">',
     '      ', ARC('M67 43 l13 9'), ARC('M140 43 l-13 9'),
-    '    </g><g class="ar-mouth">', ARC('M92 66 q11 -5 22 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-surprised"><g class="ar-eyes">',
     '      ', EYE(73.5, 47, 8), '<circle class="ar-pupil" cx="73.5" cy="49" r="3.4"/>',
     '      ', EYE(132.5, 47, 8), '<circle class="ar-pupil" cx="132.5" cy="49" r="3.4"/>',
-    '    </g><g class="ar-mouth"><ellipse class="ar-fill" cx="103" cy="65" rx="6.5" ry="5"/></g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-thinking"><g class="ar-eyes">',
     '      ', EYE(73.5, 43, 5.4), EYE(132.5, 48, 5.4),
-    '    </g><g class="ar-mouth">', ARC('M95 66 h16'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-confused"><g class="ar-eyes">',
     '      ', EYE(72, 49, 4), EYE(133, 44, 6.4),
-    '    </g><g class="ar-mouth">', ARC('M93 67 q5 -6 10 0 q5 6 10 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-tired"><g class="ar-eyes">',
     '      <rect class="ar-eye-bar" x="67" y="46.2" width="13" height="3.6" rx="1.8"/>',
     '      <rect class="ar-eye-bar" x="126" y="46.2" width="13" height="3.6" rx="1.8"/>',
-    '    </g><g class="ar-mouth">', ARC('M93 66 h20'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-scared"><g class="ar-eyes">',
     '      ', EYE(73.5, 46, 8), '<circle class="ar-pupil" cx="73.5" cy="48" r="3.6"/>',
     '      ', EYE(132.5, 46, 8), '<circle class="ar-pupil" cx="132.5" cy="48" r="3.6"/>',
-    '    </g><g class="ar-mouth">', ARC('M93 66 q10 -7 20 0'), '</g></g>',
+    '    </g></g>',
     '    <g class="ar-face ar-face-proud"><g class="ar-eyes">',
     '      ', EYE(73.5, 45, 5.4), EYE(132.5, 45, 5.4),
-    '    </g><g class="ar-mouth">', ARC('M89 63 q14 10 28 0'), '</g></g>',
-    '    <ellipse class="ar-mouth-talk" cx="103" cy="65" rx="9" ry="7"/>',
+    '    </g></g>',
+    '    <g class="ar-face ar-face-sleeping"><g class="ar-eyes">', ARC('M66 50 h14'), ARC('M126 50 h14'), '</g></g>',
     '  </g>',
     '</svg>'
   ].join('');
 
-  let root, actor, robot, svg, bubble, badge, badgeLabel, bubbleText, fx, hideTimer;
+  let root, actor, robot, svg, phys, lift, shadowEl, bubble, badge, badgeLabel, bubbleText, fx, hideTimer;
+  let chatLog, chatForm, chatInput;
 
   function buildDom() {
     root = document.createElement('div');
@@ -252,24 +259,47 @@
       '<span class="ar-badge"><span class="ar-dot"></span><span class="ar-badge-text">neutro</span></span>' +
       '<button class="ar-close" type="button" title="Fechar">&times;</button>' +
       '</div>' +
-      '<div class="ar-text"></div>';
+      '<div class="ar-text"></div>' +
+      '<div class="ar-log"></div>' +
+      '<form class="ar-form">' +
+      '<input class="ar-input" type="text" placeholder="fale com o robô…" autocomplete="off">' +
+      '<button class="ar-send" type="submit" title="Enviar">&#10148;</button>' +
+      '</form>';
     badge = bubble.querySelector('.ar-badge');
     badgeLabel = bubble.querySelector('.ar-badge-text');
     bubbleText = bubble.querySelector('.ar-text');
+    chatLog = bubble.querySelector('.ar-log');
+    chatForm = bubble.querySelector('.ar-form');
+    chatInput = bubble.querySelector('.ar-input');
     bubble.querySelector('.ar-close').addEventListener('click', () => hideBubble());
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const value = chatInput.value.trim();
+      if (!value) return;
+      chatInput.value = '';
+      robotReply(value, true);
+    });
 
     robot = document.createElement('div');
     robot.className = 'ar-robot';
-    robot.innerHTML = ROBOT_SVG;
+    robot.innerHTML = '<div class="ar-phys">' + ROBOT_SVG + '</div>';
     svg = robot.querySelector('.ar-svg');
+    phys = robot.querySelector('.ar-phys');
 
-    actor.appendChild(fx);
+    // "lift" carrega robô, balão e partículas: sobe e desce com a física (a sombra fica no chão)
+    lift = document.createElement('div');
+    lift.className = 'ar-lift';
+    lift.appendChild(fx);
+    lift.appendChild(bubble);
+    lift.appendChild(robot);
+    shadowEl = shadow;
+
     actor.appendChild(shadow);
-    actor.appendChild(bubble);
-    actor.appendChild(robot);
+    actor.appendChild(lift);
     root.appendChild(actor);
     document.documentElement.appendChild(root);
 
+    bindInteraction();
     applySettings();
   }
 
@@ -284,20 +314,49 @@
     fx.style.left = robot.style.left;
     const shadow = actor.querySelector('.ar-shadow');
     if (shadow) shadow.style.width = Math.round(96 * S.scale) + 'px';
+    // o campo de conversa só aparece quando a IA está ligada
+    if (chatForm) chatForm.style.display = S.aiEnabled ? 'flex' : 'none';
+    if (chatLog) chatLog.style.display = chatLog.children.length ? 'block' : 'none';
+    robot.style.pointerEvents = S.interact ? 'auto' : 'none';
   }
 
   /* ------------------------------------------------------------------ *
-   * Motor de caminhada
+   * Física, caminhada e interação
    * ------------------------------------------------------------------ */
 
-  const walk = {
-    pos: 0,
-    goal: null,
-    last: 0,
-    phase: 0,
-    speed: 76,
-    pauseUntil: 0
+  const GRAVITY = 2400;          // px/s²
+  const STRETCH_DUR = 1.4;       // espreguiçada / bocejo (s)
+
+  const walk = { pos: 0, goal: null, last: 0, phase: 0, speed: 76, pauseUntil: 0 };
+
+  // estado físico: posição vertical, velocidades e molas (squash/stretch, inclinação, antenas...)
+  const P = {
+    vx: 0, y: 0, vy: 0, grounded: true, dragging: false, stunUntil: 0,
+    sx: 1, sxV: 0, sy: 1, syV: 0,
+    tilt: 0, tiltV: 0, head: 0, headV: 0,
+    antL: 0, antLV: 0, antR: 0, antRV: 0,
+    armL: 0, armLV: 0, armR: 0, armRV: 0,
+    legL: 0, legLV: 0, legR: 0, legRV: 0,
+    spin: 0, spinning: false,
+    ex: 0, ey: 0, ax: 0, prevVx: 0,
+    waveT: 0, waveDur: 1.4, stretchT: 0, talkUntil: 0,
+    nextFidget: Date.now() + 6000,
+    wander: { x: 0, y: 0, until: 0 }
   };
+  const pointer = { x: -1, y: -1, at: 0 };
+  let drag = null;
+  let dragSamples = [];
+  let saying = false;
+  let faceToken = 0;
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  function spring(key, target, k, c, dt) {
+    const vk = key + 'V';
+    P[vk] += ((target - P[key]) * k - P[vk] * c) * dt;
+    P[key] += P[vk] * dt;
+  }
 
   function bounds() {
     const w = Math.round(160 * S.scale);
@@ -315,46 +374,403 @@
     walk.pauseUntil = Date.now() + 1400 + Math.random() * 2200;
   }
 
+  function floorY() { return window.innerHeight - 4; }
+  function maxY() { return Math.max(0, window.innerHeight - Math.round(141 * S.scale) - 24); }
+
+  /* ---- ações físicas ---- */
+
+  function hop(v) {
+    if (!P.grounded || P.dragging) return;
+    P.vy = v;
+    P.grounded = false;
+    P.sy = 0.84; P.sx = 1.1; P.syV = 0; P.sxV = 0;   // agacha rápido e estica no ar
+  }
+
+  function dust(n, impact) {
+    for (let i = 0; i < n; i++) {
+      const dir = i % 2 ? 1 : -1;
+      const d = document.createElement('span');
+      d.className = 'ar-dust';
+      d.style.left = (80 + dir * (14 + Math.random() * 18)) + 'px';
+      d.style.setProperty('--ar-dx', (dir * (12 + Math.random() * Math.min(46, impact / 28))).toFixed(0) + 'px');
+      d.style.setProperty('--ar-s', (0.7 + Math.random() * 0.8).toFixed(2));
+      actor.appendChild(d);
+      setTimeout(() => d.remove(), 720);
+    }
+  }
+
+  function land(impact) {
+    const s = clamp(impact / 2600, 0, 0.34);
+    P.sy = 1 - s; P.sx = 1 + s * 0.8; P.syV = 0; P.sxV = 0;   // achata e volta elástico
+    if (impact > 160) dust(Math.min(8, 2 + Math.round(impact / 260)), impact);
+    P.spinning = false; P.spin = 0;
+    if (impact > 1050) stun(1700);
+  }
+
+  function stun(ms) {
+    P.stunUntil = Date.now() + ms;
+    tempFace('confused', ms);
+    playReaction('confused');
+    spawnFx('confused');
+    say('confused', pick(['Uf... caí!', 'Ai, minha cabeça!', 'Tudo girando...']), 1800);
+  }
+
+  function tempFace(face, ms) {
+    setFace(face);
+    const t = ++faceToken;
+    setTimeout(() => { if (t === faceToken && !sleeping && !P.dragging) setFace('neutral'); }, ms);
+  }
+
+  /** Falinha curta (não interrompe uma mensagem real que esteja no balão). */
+  function say(reaction, text, ms) {
+    if (typeTimer || (bubble.classList.contains('ar-visible') && !saying)) return false;
+    saying = true;
+    showBubble(reaction, text);
+    bubbleText.textContent = text;
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideBubble, ms || 1800);
+    P.talkUntil = Date.now() + Math.min(1600, 260 + text.length * 55);
+    return true;
+  }
+
+  /* ---- reações a toques ---- */
+
+  const POKES = [
+    ['surprised', 'Ei!'], ['happy', 'Oi! 👋'], ['happy', 'Hehe, cócegas!'],
+    ['excited', 'Opa!'], ['surprised', 'Quem chamou?']
+  ];
+  const ANNOYED = ['Para com isso!', 'Chega de cutucar!', 'Ei, isso incomoda!'];
+  const clicks = [];
+
+  function poke() {
+    const now = Date.now();
+    clicks.push(now);
+    while (clicks.length && now - clicks[0] > 2500) clicks.shift();
+    armIdle();
+    if (sleeping) {
+      setSleeping(false);
+      P.stretchT = 0;
+      hop(620);
+      tempFace('surprised', 1400);
+      spawnFx('surprised');
+      say('surprised', 'Hã? Eu estava dormindo...', 2200);
+      return;
+    }
+    if (clicks.length >= 5) {
+      clicks.length = 0;
+      hop(520);
+      tempFace('angry', 1800);
+      spawnFx('angry');
+      say('angry', pick(ANNOYED), 1800);
+      return;
+    }
+    const pk = pick(POKES);
+    hop(430 + Math.random() * 120);
+    tempFace(REACTIONS[pk[0]].face, 1300);
+    spawnFx(pk[0]);
+    say(pk[0], pk[1], 1500);
+  }
+
+  function flip() {
+    armIdle();
+    if (sleeping) { poke(); return; }
+    clicks.length = 0;
+    hop(860);
+    P.spinning = true; P.spin = 0;
+    tempFace('excited', 1400);
+    spawnFx('celebrate');
+    say('celebrate', pick(['Uhuu!', 'Olha essa!', 'Giro perfeito!']), 1300);
+  }
+
+  function pet() {
+    armIdle();
+    if (sleeping) { setSleeping(false); P.stretchT = 0; }
+    tempFace('love', 2800);
+    spawnFx('love');
+    say('love', pick(['Aaaw 💕', 'Gostei disso!', 'Hihi, que carinho']), 2200);
+  }
+
+  function startDrag() {
+    P.dragging = true;
+    actor.classList.add('ar-dragging');
+    clearTimeout(idleTimer);
+    if (sleeping) { setSleeping(false); P.stretchT = 0; }
+    P.stretchT = 0; P.waveT = 0;
+    P.vx = 0; P.vy = 0; P.grounded = false;
+    P.spinning = false; P.spin = 0;
+    dragSamples = [];
+    faceToken++;
+    setFace('scared');
+  }
+
+  function releaseDrag() {
+    P.dragging = false;
+    actor.classList.remove('ar-dragging');
+    let vx = 0, vy = 0;
+    if (dragSamples.length > 1) {
+      const a = dragSamples[0], z = dragSamples[dragSamples.length - 1];
+      const dtS = (z.t - a.t) / 1000;
+      if (dtS > 0.02) { vx = (z.x - a.x) / dtS; vy = (z.y - a.y) / dtS; }
+    }
+    P.vx = clamp(vx, -2200, 2200);
+    P.vy = clamp(vy, -2400, 2400);
+    P.grounded = P.y <= 0.5 && Math.abs(P.vy) < 30;
+    if (P.grounded) { P.y = 0; P.vy = 0; }
+    tempFace('surprised', 900);
+    armIdle();
+  }
+
+  function bindInteraction() {
+    let pressTimer = null;
+    let singleTimer = null;
+
+    robot.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    robot.addEventListener('pointerdown', (e) => {
+      if (!S.interact || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      try { robot.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      drag = {
+        id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, long: false,
+        gx: e.clientX - walk.pos, gy: (floorY() - e.clientY) - P.y
+      };
+      pressTimer = setTimeout(() => {
+        if (drag && !drag.moved) { drag.long = true; pet(); }
+      }, 650);
+    });
+
+    robot.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) {
+        drag.moved = true;
+        clearTimeout(pressTimer);
+        startDrag();
+      }
+      if (drag.moved) {
+        drag.tx = e.clientX - drag.gx;
+        drag.ty = (floorY() - e.clientY) - drag.gy;
+      }
+    });
+
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      clearTimeout(pressTimer);
+      const d = drag;
+      drag = null;
+      try { robot.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (d.moved) { releaseDrag(); return; }
+      if (d.long) return;
+      if (singleTimer) {                 // segundo clique rápido = giro no ar
+        clearTimeout(singleTimer);
+        singleTimer = null;
+        flip();
+        return;
+      }
+      singleTimer = setTimeout(() => { singleTimer = null; poke(); }, 240);
+    };
+    robot.addEventListener('pointerup', end);
+    robot.addEventListener('pointercancel', end);
+
+    robot.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || !S.interact) return;
+      if (!sleeping && P.grounded && !P.dragging && P.waveT <= 0 && P.stretchT <= 0) {
+        P.waveT = P.waveDur = 1.4;
+        tempFace('happy', 1400);
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      pointer.x = e.clientX; pointer.y = e.clientY; pointer.at = Date.now();
+    }, { passive: true, capture: true });
+  }
+
+  /* ---- laço principal ---- */
+
   function tick(ts) {
     requestAnimationFrame(tick);
     if (!root) return;
 
-    const dt = Math.min(0.05, (ts - walk.last) / 1000 || 0);
+    const dt = Math.min(0.033, (ts - walk.last) / 1000 || 0);
     walk.last = ts;
-
+    if (!dt) return;
+    const now = Date.now();
     const b = bounds();
-    walk.pos = Math.max(b.min, Math.min(b.max, walk.pos));
 
-    if (!S.walk) {
-      walk.goal = homeX();
+    if (P.dragging && drag && drag.tx !== undefined) {
+      // segurado: segue o cursor com um pequeno atraso elástico
+      const ox = walk.pos, oy = P.y;
+      const f = Math.min(1, 26 * dt);
+      walk.pos += (clamp(drag.tx, b.min, b.max) - walk.pos) * f;
+      P.y += (clamp(drag.ty, 0, maxY()) - P.y) * f;
+      P.vx = (walk.pos - ox) / dt;
+      P.vy = (P.y - oy) / dt;
+      dragSamples.push({ t: ts, x: walk.pos, y: P.y });
+      while (dragSamples.length > 2 && ts - dragSamples[0].t > 120) dragSamples.shift();
+    } else if (!P.grounded) {
+      // voo livre: gravidade, paredes e quique
+      P.vy -= GRAVITY * dt;
+      P.y += P.vy * dt;
+      walk.pos += P.vx * dt;
+      P.vx *= Math.max(0, 1 - 0.35 * dt);
+      if (walk.pos < b.min) { walk.pos = b.min; P.vx = Math.abs(P.vx) * 0.55; P.sx = 0.9; }
+      if (walk.pos > b.max) { walk.pos = b.max; P.vx = -Math.abs(P.vx) * 0.55; P.sx = 0.9; }
+      const top = maxY();
+      if (P.y > top) { P.y = top; P.vy = -Math.abs(P.vy) * 0.3; }
+      if (P.y <= 0) {
+        const impact = -P.vy;
+        P.y = 0;
+        land(impact);
+        P.vx *= 0.8;
+        if (impact > 300) P.vy = impact * 0.3;      // quica
+        else { P.vy = 0; P.grounded = true; }
+      }
     } else {
-      if (walk.goal === null) pickGoal();
-      else if (Math.abs(walk.pos - walk.goal) < 1 && Date.now() > walk.pauseUntil) pickGoal();
+      // no chão: caminhada com aceleração e desaceleração suaves
+      const still = sleeping || now < P.stunUntil;
+      if (still) walk.goal = walk.pos;
+      else if (!S.walk) walk.goal = homeX();
+      else if (walk.goal === null) pickGoal();
+      else if (Math.abs(walk.pos - walk.goal) < 2 && now > walk.pauseUntil) pickGoal();
+
+      const dxg = (walk.goal === null ? walk.pos : walk.goal) - walk.pos;
+      let desired = Math.abs(dxg) < 1.5 ? 0 : Math.sign(dxg) * walk.speed * Math.min(1, Math.abs(dxg) / 55 + 0.25);
+      if (still) desired = 0;
+      const rate = Math.abs(P.vx) > walk.speed * 1.4 ? 3.2 : 7;   // arremessado: desliza mais
+      P.vx += (desired - P.vx) * Math.min(1, rate * dt);
+      if (desired === 0 && Math.abs(P.vx) < 0.5) P.vx = 0;
+      walk.pos += P.vx * dt;
+      if (walk.pos < b.min) { walk.pos = b.min; P.vx = Math.abs(P.vx) * 0.4; }
+      if (walk.pos > b.max) { walk.pos = b.max; P.vx = -Math.abs(P.vx) * 0.4; }
     }
 
-    const dx = (walk.goal || walk.pos) - walk.pos;
-    const stepLen = Math.sign(dx) * Math.min(Math.abs(dx), walk.speed * dt);
-    const before = walk.pos;
-    walk.pos += stepLen;
-    const moved = walk.pos - before;
+    // aceleração suavizada alimenta o movimento secundário (antenas, cabeça, braços)
+    P.ax += (((P.vx - P.prevVx) / dt) - P.ax) * Math.min(1, 10 * dt);
+    P.prevVx = P.vx;
 
-    // ciclo de passos acompanha a distância percorrida (não o tempo)
-    walk.phase += (moved / 92) * Math.PI * 2;
-
+    const air = P.y > 1 || !P.grounded || P.dragging;
+    const moving = air ? 0 : Math.min(1, Math.abs(P.vx) / 22);
+    if (!air) walk.phase += (P.vx * dt / 92) * Math.PI * 2;
     const swing = Math.sin(walk.phase);
     const swing2 = Math.sin(walk.phase * 2);
-    const moving = Math.min(1, Math.abs(moved) / 0.35);
 
-    svg.style.setProperty('--ar-leg-l', (swing * 20 * moving).toFixed(2) + 'deg');
-    svg.style.setProperty('--ar-leg-r', (-swing * 20 * moving).toFixed(2) + 'deg');
-    svg.style.setProperty('--ar-arm-l', (-swing * 9 * moving).toFixed(2) + 'deg');
-    svg.style.setProperty('--ar-arm-r', (swing * 9 * moving).toFixed(2) + 'deg');
+    // espreguiçada (acordar / ociosidade) e aceno (mouse passando por cima)
+    let stretchA = 0, waveA = 0;
+    if (P.stretchT > 0 && !air) {
+      P.stretchT -= dt;
+      stretchA = Math.sin(clamp(1 - P.stretchT / STRETCH_DUR, 0, 1) * Math.PI);
+    }
+    if (P.waveT > 0 && !air) {
+      P.waveT -= dt;
+      const p = clamp(1 - P.waveT / P.waveDur, 0, 1);
+      waveA = Math.min(1, 5 * p, 5 * (1 - p));
+    }
 
-    const bob = -Math.abs(swing2) * 3.4 * moving;
-    const lean = Math.sign(moved) * 2.2 * moving;
-    svg.style.transform = 'translateY(' + bob.toFixed(2) + 'px) rotate(' + lean.toFixed(2) + 'deg)';
+    // alvos dos membros
+    let legLT, legRT, armLT, armRT, tiltT;
+    if (air) {
+      const pend = clamp(P.vx * 0.006 + P.ax * 0.004, -30, 30);   // pêndulo: pernas ficam para trás
+      const spread = P.dragging ? 6 : 16;
+      const up = P.dragging ? 28 : 55 + clamp(-P.vy * 0.02, -25, 25);
+      legLT = spread + pend; legRT = -spread + pend;
+      armLT = up + pend * 0.5; armRT = -up + pend * 0.5;
+      tiltT = P.dragging ? clamp(P.vx * 0.012 + P.ax * 0.003, -28, 28) : clamp(P.vx * 0.008, -20, 20);
+    } else {
+      legLT = swing * 20 * moving; legRT = -swing * 20 * moving;
+      const drift = clamp(P.ax * 0.003, -12, 12);
+      armLT = -swing * 9 * moving + drift; armRT = swing * 9 * moving + drift;
+      tiltT = clamp(P.vx / walk.speed * 3.5, -9, 9) + clamp(P.ax * 0.004, -5, 5);
+    }
+    if (stretchA > 0) { armLT = 160 * stretchA; armRT = -160 * stretchA; }
+    if (waveA > 0) armRT = -135 * waveA + Math.sin(ts * 0.02) * 14 * waveA;
 
+    const stiff = air ? [140, 9] : [420, 26];
+    spring('legL', legLT, stiff[0], stiff[1], dt);
+    spring('legR', legRT, stiff[0], stiff[1], dt);
+    spring('armL', armLT, stiff[0] * 0.7, stiff[1] * 0.8, dt);
+    spring('armR', armRT, stiff[0] * 0.7, stiff[1] * 0.8, dt);
+    spring('tilt', tiltT, 120, 11, dt);
+
+    // squash & stretch: estica em velocidade vertical, comprime ao pousar
+    const st = air ? clamp(Math.abs(P.vy) / 3200, 0, 0.12) : 0;
+    spring('sx', 1 - st * 0.6 - stretchA * 0.02, 260, 12, dt);
+    spring('sy', 1 + st + stretchA * 0.06, 260, 12, dt);
+
+    // olhar: segue o cursor; sem cursor, passeia os olhos
+    let lookX = 0, lookY = 0, lookRot = 0;
+    if (!sleeping && !P.dragging) {
+      if (pointer.x >= 0 && now - pointer.at < 6000) {
+        const r = robot.getBoundingClientRect();
+        const dx = pointer.x - (r.left + r.width / 2);
+        const dy = pointer.y - (r.top + r.height * 0.3);
+        const dist = Math.hypot(dx, dy) || 1;
+        const m = Math.min(1, dist / 220);
+        lookX = dx / dist * m * 5.5;
+        lookY = dy / dist * m * 3.2;
+        lookRot = clamp(dx / 600, -1, 1) * 5;
+      } else {
+        if (now > P.wander.until) {
+          P.wander = { x: (Math.random() * 2 - 1) * 4.5, y: (Math.random() * 2 - 1) * 2.2, until: now + 1800 + Math.random() * 3200 };
+        }
+        lookX = P.wander.x; lookY = P.wander.y; lookRot = P.wander.x * 0.5;
+      }
+    }
+    const lf = Math.min(1, 14 * dt);
+    P.ex += (lookX - P.ex) * lf;
+    P.ey += (lookY - P.ey) * lf;
+
+    // cabeça e antenas: molas frouxas que "atrasam" em relação ao corpo
+    spring('head', lookRot + clamp(-P.ax * 0.002, -6, 6), 180, 14, dt);
+    const antT = -(P.ax * 0.011 + P.vx * 0.01);
+    spring('antL', clamp(antT, -32, 32) + Math.sin(ts * 0.0021) * 1.6, 210, 5, dt);
+    spring('antR', clamp(antT, -32, 32) + Math.sin(ts * 0.0017 + 1) * 1.6, 190, 5, dt);
+
+    // "boca" (fenda cabeça/tronco): bocejo ou fala curta quando não há digitação
+    if (!typeTimer) {
+      let g = 0;
+      if (stretchA > 0) g = 12 * stretchA;
+      else if (now < P.talkUntil) g = Math.max(0, 5 + Math.sin(ts * 0.045) * 4 + Math.random() * 3);
+      setMouth(g);
+    }
+
+    // pequenos cacoetes quando parado e acordado
+    if (now > P.nextFidget) {
+      P.nextFidget = now + 7000 + Math.random() * 9000;
+      if (!sleeping && !air && Math.abs(P.vx) < 6 && !typeTimer && !saying && now > P.stunUntil && !P.dragging) {
+        const roll = Math.random();
+        if (roll < 0.4) P.stretchT = STRETCH_DUR;
+        else if (roll < 0.75) hop(300);
+        else { P.waveT = P.waveDur = 1.4; }
+      }
+    }
+
+    // giro no ar
+    let spinDeg = 0;
+    if (P.spinning) {
+      P.spin += (Math.PI * 2 / 0.6) * dt;
+      if (P.spin >= Math.PI * 2) { P.spinning = false; P.spin = 0; }
+      spinDeg = P.spin * 180 / Math.PI;
+    }
+
+    // aplica
+    svg.style.setProperty('--ar-leg-l', P.legL.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-leg-r', P.legR.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-arm-l', P.armL.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-arm-r', P.armR.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-ant-l', P.antL.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-ant-r', P.antR.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-head-rot', P.head.toFixed(2) + 'deg');
+    svg.style.setProperty('--ar-ex', P.ex.toFixed(2));
+    svg.style.setProperty('--ar-ey', P.ey.toFixed(2));
+
+    const bob = air ? 0 : -Math.abs(swing2) * 3.4 * moving;
+    svg.style.transform = 'translateY(' + bob.toFixed(2) + 'px)' + (spinDeg ? ' rotate(' + spinDeg.toFixed(1) + 'deg)' : '');
+    phys.style.transform = 'rotate(' + P.tilt.toFixed(2) + 'deg) scale(' + P.sx.toFixed(3) + ',' + P.sy.toFixed(3) + ')';
+    lift.style.transform = 'translateY(' + (-P.y).toFixed(1) + 'px)';
     actor.style.transform = 'translateX(' + walk.pos.toFixed(1) + 'px)';
+
+    const sh = 1 / (1 + P.y / 220);
+    shadowEl.style.transform = 'translateX(-50%) scale(' + sh.toFixed(3) + ')';
+    shadowEl.style.opacity = (0.3 + 0.7 * sh).toFixed(2);
 
     // mantém o balão dentro da viewport
     const flip = walk.pos + 80 * S.scale + S.bubbleWidth / 2 > window.innerWidth - 8;
@@ -371,6 +787,7 @@
   function hideBubble() {
     clearTimeout(hideTimer);
     bubble.classList.remove('ar-visible', 'ar-typing');
+    saying = false;
   }
 
   function showBubble(reaction, text) {
@@ -386,6 +803,18 @@
     }
   }
 
+  /** A "boca" do robô é a fenda entre a cabeça e o tronco: a cabeça sobe e inclina ao falar. */
+  function setMouth(v) {
+    if (svg) svg.style.setProperty('--ar-gap', v.toFixed(1));
+  }
+
+  function mouthFor(ch) {
+    if (/[aáàâãäoóôõ]/i.test(ch)) return 9 + Math.random() * 3;
+    if (/[eéêèiíuúü]/i.test(ch)) return 6 + Math.random() * 3;
+    if (/[\s.,;:!?…\n•]/.test(ch)) return 0;
+    return 2.5 + Math.random() * 3;
+  }
+
   function typeText(text, done) {
     clearInterval(typeTimer);
     if (typeResolve) { const prev = typeResolve; typeResolve = null; prev(); }
@@ -397,6 +826,7 @@
     if (!full) {
       bubble.classList.remove('ar-typing');
       svg.classList.remove('is-speaking');
+      setMouth(0);
       done && done();
       return;
     }
@@ -408,10 +838,12 @@
       i++;
       bubbleText.textContent = full.slice(0, i);
       bubble.scrollTop = bubble.scrollHeight;
+      setMouth(mouthFor(full[i - 1]));
       if (i >= full.length) {
         clearInterval(typeTimer);
         bubble.classList.remove('ar-typing');
         svg.classList.remove('is-speaking');
+        setMouth(0);
         const r = typeResolve;
         typeResolve = null;
         r && r();
@@ -457,6 +889,49 @@
     reactionTimer = setTimeout(() => robot.classList.remove('ar-react-' + r.anim), 2600);
   }
 
+  /* ---- sono ---- */
+
+  let sleeping = false;
+  let idleTimer = null;
+  let zTimer = null;
+  let zCount = 0;
+
+  function spawnZ() {
+    if (!fx) return;
+    const k = zCount++ % 3;
+    const p = document.createElement('span');
+    p.className = 'ar-p zz';
+    p.dataset.kind = 'zzz';
+    p.textContent = 'Z';
+    p.style.fontSize = [14, 19, 25][k] + 'px';
+    p.style.left = (104 + k * 7) + 'px';
+    p.style.setProperty('--ar-dx', (12 + k * 8) + 'px');
+    fx.appendChild(p);
+    setTimeout(() => p.remove(), 2800);
+  }
+
+  function setSleeping(on) {
+    if (on === sleeping || !svg) return;
+    sleeping = on;
+    faceToken++;
+    svg.classList.toggle('is-sleeping', on);
+    clearInterval(zTimer);
+    if (on) {
+      setFace('sleeping');
+      spawnZ();
+      zTimer = setInterval(spawnZ, 1100);
+    } else {
+      faceToken++;
+      if (svg.getAttribute('data-face') === 'sleeping') setFace('neutral');
+      P.stretchT = STRETCH_DUR;          // acordou: espreguiça e boceja
+    }
+  }
+
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (S.sleepAfterMs > 0) idleTimer = setTimeout(() => setSleeping(true), S.sleepAfterMs);
+  }
+
   function spawnFx(reaction) {
     const r = REACTIONS[reaction] || REACTIONS.neutral;
     if (!r.fx.length) return;
@@ -485,18 +960,187 @@
     const token = ++deliveryToken;
     const react = detectReaction(text);
     const r = REACTIONS[react.id] || REACTIONS.neutral;
+    saying = false;
+    faceToken++;
 
     // fala imediatamente: o robô continua andando enquanto o balão transcreve
+    clearTimeout(idleTimer);
+    if (react.id !== 'sleeping') setSleeping(false);
     setFace(r.face);
+    if (react.id === 'sleeping') setSleeping(true);
     showBubble(react.id, text);
     playReaction(react.id);
     spawnFx(react.id);
     speak(text);
+    speakingWho = 'assistant';
 
     await new Promise((resolve) => {
       typeText(text, resolve);
     });
     if (token !== deliveryToken) return;
+    armIdle();
+    // o Android comenta a mensagem com a ajuda da IA (se ligado)
+    if (S.aiEnabled) aiComment(text);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Cérebro: o Android responde com a ajuda da IA
+   *
+   * Regras que evitam loop e duplicidade:
+   *   - a resposta do Android NUNCA entra no DOM da página (só existe no
+   *     balão), então ela não pode ser vista como "nova mensagem";
+   *   - cada mensagem do assistente vira no máximo uma chamada à IA
+   *     (dedup por texto + trava de execução);
+   *   - só o texto necessário vai para o backend (a mensagem atual e, no
+   *     máximo, três turnos de contexto).
+   * ------------------------------------------------------------------ */
+
+  const aiSeen = new Set();      // mensagens já levadas à IA
+  let aiBusy = false;             // trava: uma chamada por vez
+  let aiToken = 0;
+  let lastUserText = '';
+  let speakingWho = 'assistant';  // quem está falando no balão agora
+
+  function aiMode() {
+    return S.aiMode || 'comentar';
+  }
+
+  function aiKey(text) {
+    // identidade estável da mensagem (sem depender de índice ou seletor)
+    let h = 5381;
+    const s = String(text || '').slice(0, 400);
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return String(h) + ':' + s.length;
+  }
+
+  function chatLine(who, text) {
+    if (!chatLog) return;
+    const line = document.createElement('div');
+    line.className = 'ar-line ar-line-' + who;
+    line.dataset.raw = text;
+    line.textContent = text;
+    chatLog.appendChild(line);
+    while (chatLog.children.length > 8) chatLog.removeChild(chatLog.firstChild);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    chatLog.style.display = 'block';
+  }
+
+  /** Guarda a fala atual no histórico antes de o Android falar de novo. */
+  function archiveSpeech() {
+    const txt = ((bubbleText && bubbleText.textContent) || '').trim();
+    if (!txt || txt === '…') return;
+    const last = chatLog && chatLog.lastElementChild;
+    if (last && last.dataset && last.dataset.raw === txt) return;
+    chatLine(speakingWho === 'robot' ? 'robot' : 'assistant', txt);
+  }
+
+  /** Contexto mínimo: as últimas falas do chat (nada mais da página). */
+  function pageContext() {
+    const g = currentGroup();
+    if (!g) return [];
+    const parts = splitRoles(g);
+    const ctx = [];
+    g.items.forEach((el) => {
+      const txt = extractMessage(el);
+      if (!txt) return;
+      const role = parts.user.indexOf(el) !== -1 ? 'user' : 'assistant';
+      ctx.push({ role: role, text: txt.slice(0, 600) });
+    });
+    return ctx.slice(-4);
+  }
+
+  async function askAI(text, source) {
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: 'ar-ai',
+        payload: { message: text, context: pageContext(), source: source || 'assistant' }
+      });
+      if (res && res.text) return res;
+      return { ok: false, error: 'sem resposta do serviço de IA' };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+  }
+
+  /**
+   * O Android fala a resposta da IA: thinks, animate pela reação do próprio
+   * texto e transcreve no balão.
+   */
+  async function robotReply(text, fromChat, source) {
+    const token = ++aiToken;
+    const mine = fromChat !== false;
+    if (mine) chatLine('user', text);
+
+    if (sleeping) setSleeping(false);
+    clearTimeout(idleTimer);
+    saying = false;
+    faceToken++;
+    setFace('thinking');
+    showBubble('thinking', '…');
+    badgeLabel.textContent = 'android pensando';
+    bubble.classList.add('ar-visible');
+
+    const res = await askAI(text, source);
+    if (token !== aiToken) return;
+    archiveSpeech();
+    speakingWho = 'robot';
+
+    const reply = (res && res.text) || 'Não consegui responder agora. 😕';
+    if (!res || !res.ok) {
+      chatLine('erro', 'falha: ' + (res && res.error ? res.error : 'erro desconhecido'));
+    }
+
+    const react = detectReaction(reply);
+    const r = REACTIONS[react.id] || REACTIONS.neutral;
+
+    chatLine('robot', reply);
+    setFace(r.face);
+    showBubble(react.id, reply);
+    playReaction(react.id);
+    spawnFx(react.id);
+    speak(reply);
+    await new Promise((resolve) => { typeText(reply, resolve); });
+    if (token !== aiToken) return;
+    armIdle();
+  }
+
+  /** O Android comenta a última mensagem do assistente. */
+  async function aiComment(message) {
+    if (!S.aiEnabled) return;
+    if (aiMode() !== 'comentar' && aiMode() !== 'ambos') return;
+    const key = aiKey(message);
+    if (aiSeen.has(key)) return;
+    aiSeen.add(key);
+    if (aiBusy) return;
+    aiBusy = true;
+    try {
+      await robotReply(message, false, 'assistant');
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  /** O Android responde às mensagens do usuário. */
+  async function maybeAnswerUser() {
+    if (!S.aiEnabled) return;
+    if (aiMode() !== 'responder' && aiMode() !== 'ambos') return;
+    const g = currentGroup();
+    if (!g) return;
+    const parts = splitRoles(g);
+    if (!parts.user.length) return;
+    const lastUser = extractMessage(parts.user[parts.user.length - 1]);
+    if (!lastUser || lastUser === lastUserText) return;
+    const key = aiKey(lastUser);
+    if (aiSeen.has(key)) return;
+    aiSeen.add(key);
+    lastUserText = lastUser;
+    if (aiBusy) return;
+    aiBusy = true;
+    try {
+      await robotReply(lastUser, false, 'user');
+    } finally {
+      aiBusy = false;
+    }
   }
 
   function waitFor(x, timeout) {
@@ -633,22 +1277,58 @@
     return out;
   }
 
+  /** Pai comum mais próximo de um conjunto de elementos. */
+  function commonParent(els) {
+    let node = els[0] && els[0].parentElement;
+    while (node) {
+      let ok = true;
+      for (const el of els) {
+        if (!node.contains(el)) { ok = false; break; }
+      }
+      if (ok) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  /**
+   * Monta o grupo de mensagens a partir de um seletor de "assistant".
+   * O grupo inclui os irmãos (as mensagens do usuário), senão o Android
+   * nunca enxergaria o que você escreveu.
+   */
+  function buildMarkerGroup(sel) {
+    let els = [];
+    try { els = Array.from(document.querySelectorAll(sel)); } catch (e) { return null; }
+    const good = els.filter((el) => !ownNode(el) && textOf(el).length > 8);
+    if (!good.length) return null;
+
+    const parent = commonParent(good);
+    let items = good;
+    let roles = good.map(() => 'assistant');
+
+    if (parent) {
+      const kids = Array.from(parent.children).filter((k) => !ownNode(k));
+      if (kids.length && kids.length <= 60) {
+        const pr = parent.getBoundingClientRect();
+        items = kids;
+        roles = kids.map((it) => (good.indexOf(it) !== -1 ? 'assistant' : classifyItem(it, pr)));
+      }
+    }
+    return {
+      mode: 'marcador',
+      selector: sel,
+      parent: parent || good[0].parentElement,
+      sig: null,
+      items: items,
+      roles: roles
+    };
+  }
+
   function detectGroup() {
     // camada 2 — marcadores explícitos
     for (const sel of ASSISTANT_SELECTORS) {
-      let els = [];
-      try { els = Array.from(document.querySelectorAll(sel)); } catch (e) { continue; }
-      const good = els.filter((el) => !ownNode(el) && textOf(el).length > 8);
-      if (good.length) {
-        return {
-          mode: 'marcador',
-          selector: sel,
-          parent: good[0].parentElement,
-          sig: null,
-          items: good,
-          roles: good.map(() => 'assistant')
-        };
-      }
+      const g = buildMarkerGroup(sel);
+      if (g) return g;
     }
 
     // camada 3 — descoberta estrutural
@@ -689,13 +1369,12 @@
           return group;
         }
       } else if (group.selector) {
-        // modo marcador: reconsulta o seletor para enxergar mensagens novas
-        let els = [];
-        try { els = Array.from(document.querySelectorAll(group.selector)); } catch (e) { els = []; }
-        const good = els.filter((el) => !ownNode(el) && textOf(el).length > 8);
-        if (good.length) {
-          group.items = good;
-          group.roles = good.map(() => 'assistant');
+        // modo marcador: reconstroi o grupo para pegar mensagens novas
+        const rebuilt = buildMarkerGroup(group.selector);
+        if (rebuilt) {
+          group.items = rebuilt.items;
+          group.roles = rebuilt.roles;
+          group.parent = rebuilt.parent;
         }
         return group;
       } else {
@@ -711,24 +1390,41 @@
     return group;
   }
 
-  /** Itens que pertencem ao assistente dentro do grupo detectado. */
-  function assistantItems(g) {
-    if (!g || !g.items.length) return [];
+  /** Separa as mensagens do assistente e do usuário dentro do grupo detectado. */
+  function splitRoles(g) {
+    const out = { assistant: [], user: [] };
+    if (!g || !g.items.length) return out;
     const roles = g.roles || [];
     const nA = roles.filter((r) => r === 'assistant').length;
     const nU = roles.filter((r) => r === 'user').length;
 
     if (nA) {
-      return g.items.filter((it, i) => roles[i] === 'assistant' || (roles[i] === 'unknown' && !nU));
+      g.items.forEach((it, i) => {
+        const r = roles[i];
+        if (r === 'assistant') out.assistant.push(it);
+        else if (r === 'user') out.user.push(it);
+        else if (!nU) out.assistant.push(it);
+      });
+      return out;
     }
     if (nU) {
-      // só o usuário é marcado: o resto é do assistente
-      return g.items.filter((it, i) => roles[i] === 'unknown');
+      g.items.forEach((it, i) => {
+        if (roles[i] === 'user') out.user.push(it);
+        else out.assistant.push(it);
+      });
+      return out;
     }
-    // nada marcado: chats alternam usuário/assistente — a última resposta é do assistente
-    const n = g.items.length;
-    const idx = n % 2 === 0 ? n - 1 : n - 2;
-    return idx >= 0 ? [g.items[idx]] : [];
+    // nada marcado: em chat as mensagens se alternam — a última resposta é do assistente
+    g.items.forEach((it, i) => {
+      if (i % 2 === 1) out.assistant.push(it);
+      else out.user.push(it);
+    });
+    return out;
+  }
+
+  /** Itens que pertencem ao assistente dentro do grupo detectado. */
+  function assistantItems(g) {
+    return splitRoles(g).assistant;
   }
 
   const ROLE_LABEL = /^(assistant|agente|bot|robo|robô|ia|ai|modelo|model|eu|you|sistema|system|user|usuário|usuario|mcode|mavis|minimax|reply|resposta)$/i;
@@ -770,11 +1466,15 @@
       root.dataset.arMode = S.selector ? 'manual' : (activeMode || 'nenhum');
       root.dataset.arCount = String(messages.length);
     }
-    if (!messages.length) return;
-    const text = messages[messages.length - 1];
-    if (!text || text === lastText) return;
-    lastText = text;
-    deliver(text);
+    if (messages.length) {
+      const text = messages[messages.length - 1];
+      if (text && text !== lastText) {
+        lastText = text;
+        deliver(text);
+      }
+    }
+    // o Android pode responder às suas mensagens (modo "responder"/"ambos")
+    maybeAnswerUser();
   }
 
   function scheduleScan() {
@@ -903,11 +1603,13 @@
         walk.pos = homeX();
         walk.goal = null;
         ensureSelector();
+        if (S.sleepAfterMs > 0) setSleeping(true);   // começa dormindo
         scan();
       });
     } catch (e) {
       walk.pos = homeX();
       ensureSelector();
+      setSleeping(true);
     }
   }
 
@@ -915,7 +1617,13 @@
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!msg) return;
       if (msg.type === 'ar-pick') { startPicker(); sendResponse({ ok: true }); }
-      else if (msg.type === 'ar-scan') { ensureSelector(); scan(); sendResponse({ ok: true, selector: activeSelector }); }
+      else if (msg.type === 'ar-chat-open') {
+        if (chatForm) chatForm.style.display = 'flex';
+        bubble.classList.add('ar-visible');
+        clearTimeout(hideTimer);
+        if (chatInput) setTimeout(() => chatInput.focus(), 60);
+        sendResponse({ ok: true });
+      } else if (msg.type === 'ar-scan') { ensureSelector(); scan(); sendResponse({ ok: true, selector: activeSelector }); }
       else if (msg.type === 'ar-reset') {
         save({ selector: '' });
         group = null;
@@ -960,7 +1668,7 @@
   loadSettings();
   requestAnimationFrame((t) => { walk.last = t; requestAnimationFrame(tick); });
 
-  const onResize = () => { walk.pos = Math.min(walk.pos, bounds().max); };
+  const onResize = () => { walk.pos = Math.min(walk.pos, bounds().max); P.y = Math.min(P.y, maxY()); };
   window.addEventListener('resize', onResize);
 
   detectTimer = setInterval(() => {
